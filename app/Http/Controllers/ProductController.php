@@ -357,30 +357,30 @@ class ProductController extends Controller
                 // Lock the product row so stock/capacity checks are safe under concurrent purchases.
                 $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
                 if ($lockedProduct->hidden || ($isGuestCheckout && !$lockedProduct->allow_guest_checkout)) {
-                    throw new \RuntimeException('Dit item kan niet meer worden besteld.');
+                    throw new \DomainException('Dit item kan niet meer worden besteld.');
                 }
                 if ($lockedProduct->usesNormalRegistration() || $lockedProduct->requiresActivityForm()) {
-                    throw new \RuntimeException('Het aanmeldproces is gewijzigd. Open de activiteit opnieuw om je aan te melden.');
+                    throw new \DomainException('Het aanmeldproces is gewijzigd. Open de activiteit opnieuw om je aan te melden.');
                 }
                 if ($lockedProduct->activity_id) {
                     $activity = Activity::whereKey($lockedProduct->activity_id)->lockForUpdate()->firstOrFail();
                     $lockedProduct->setRelation('activity', $activity);
                     if ($activity->isCancelled()) {
-                        throw new \RuntimeException('Deze activiteit is geannuleerd.');
+                        throw new \DomainException('Deze activiteit is geannuleerd.');
                     }
                     if ($activity->applications()->where('user_id', $customer->id)->where('status', '!=', \App\ApplicationStatus::Cancelled)->exists()) {
-                        throw new \RuntimeException('Je staat al op de deelnemerslijst voor deze activiteit.');
+                        throw new \DomainException('Je staat al op de deelnemerslijst voor deze activiteit.');
                     }
                 }
                 $unitPrice = $isGuestCheckout ? $lockedProduct->displayGuestPrice() : (float) $lockedProduct->price;
                 $totalPrice = $unitPrice * $quantity;
                 if ($totalPrice < 0) {
-                    throw new \RuntimeException('Het totaalbedrag mag niet negatief zijn.');
+                    throw new \DomainException('Het totaalbedrag mag niet negatief zijn.');
                 }
 
                 $available = $lockedProduct->availableQuantity();
                 if ($available !== null && $quantity > $available) {
-                    throw new \RuntimeException($lockedProduct->isActivityProduct()
+                    throw new \DomainException($lockedProduct->isActivityProduct()
                         ? 'Er zijn niet genoeg plekken meer beschikbaar voor deze activiteit.'
                         : 'Niet genoeg voorraad beschikbaar.');
                 }
@@ -420,7 +420,7 @@ class ProductController extends Controller
 
                 return $payment;
             });
-        } catch (\RuntimeException $e) {
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
         } catch (Throwable $e) {
             Log::error('[ProductController] Onverwachte fout bij aanmaken betaling', [

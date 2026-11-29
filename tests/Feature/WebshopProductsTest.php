@@ -11,6 +11,18 @@ use Mollie\Laravel\Facades\Mollie;
 
 uses(RefreshDatabase::class);
 
+it('shows a shop message once as readable text', function () {
+    $product = Product::factory()->create(['hidden' => false]);
+    $message = 'Kies minder dan <strong>5</strong> stuks.';
+
+    foreach ([route('product.index'), route('product.show', $product)] as $url) {
+        $response = $this->withSession(['error' => $message])->get($url)->assertOk()
+            ->assertDontSee($message, false);
+
+        expect(substr_count($response->getContent(), e($message)))->toBe(1);
+    }
+});
+
 it('renders formatted shop descriptions and retains plain text in the editor', function () {
     $product = Product::factory()->create(['hidden' => false, 'description' => 'Bestaande beschrijving']);
     expect(json_decode($product->descriptionForEditor(), true)['blocks'][0]['data']['text'])
@@ -563,6 +575,23 @@ it('charges the correct price and reserves stock for member and guest checkout',
         ->and((float) $order->products->first()->pivot->unit_price)->toBe($guest ? 20.75 : 15.5)
         ->and($product->fresh()->stock)->toBe(3);
 })->with([false, true]);
+
+it('explains a payment outage without exposing technical details or reserving stock', function () {
+    $product = Product::factory()->create(['price' => 15.5, 'stock' => 5, 'hidden' => false]);
+    $endpoint = Mockery::mock();
+    $endpoint->shouldReceive('create')->once()->andThrow(new RuntimeException('Internal payment transport error'));
+    $client = Mockery::mock(MollieApiClient::class);
+    $client->payments = $endpoint;
+    Mollie::shouldReceive('api')->once()->andReturn($client);
+
+    $this->actingAs(User::factory()->create())
+        ->from(route('product.show', $product))
+        ->post(route('product.purchase', $product), ['quantity' => 2])
+        ->assertRedirect(route('product.show', $product))
+        ->assertSessionHas('error', 'Betalen is nu tijdelijk niet beschikbaar. Probeer het over een paar minuten opnieuw.');
+
+    expect(Order::count())->toBe(0)->and($product->fresh()->stock)->toBe(5);
+});
 
 it('calculates remaining activity places using paid and awaiting orders rather than the maximum', function () {
     $product = Product::factory()->create([

@@ -83,7 +83,15 @@ class ActivityController extends Controller
             'activity_name' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
             'attachments' => ['nullable', 'array'],
-            'attachments.*' => ['file', 'max:10240'], // 10MB per file
+            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx', 'max:10240'],
+        ], [
+            'name.required' => 'Vul je naam in.',
+            'email.required' => 'Vul je e-mailadres in.',
+            'email.email' => 'Vul een geldig e-mailadres in, zoals naam@voorbeeld.nl.',
+            'activity_name.required' => 'Vul de naam van je activiteit in.',
+            'description.required' => 'Beschrijf je idee.',
+            'attachments.*.mimes' => 'Kies een JPG, PNG, GIF, WebP, PDF, DOC of DOCX als bijlage.',
+            'attachments.*.max' => 'Een bijlage mag maximaal 10 MB zijn.',
         ]);
 
         // Prepare attachment file paths if any
@@ -117,7 +125,8 @@ class ActivityController extends Controller
             ]);
 
             return redirect()->route('activity.suggestion')
-                ->with('error', 'Er ging iets mis bij het versturen. Probeer het opnieuw of neem contact op met het bestuur.');
+                ->withInput($request->only(['name', 'email', 'activity_name', 'description']))
+                ->with('error', 'We konden je idee niet versturen. Je tekst staat er nog. Kies eventuele bijlagen opnieuw en probeer het nog eens.');
         }
 
         return redirect()->route('activity.suggestion')

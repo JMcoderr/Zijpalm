@@ -15,7 +15,6 @@ use App\Services\CharitySessionService;
 use DateTimeImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -423,7 +422,7 @@ class CharityRequestController extends Controller
         );
     }
 
-    public function create(): View
+    public function create(): Response
     {
         $eventCosts = CharityEventCost::query()
             ->active()
@@ -454,11 +453,11 @@ class CharityRequestController extends Controller
                 ];
             });
 
-        return view('charity.requests.create', [
+        return response()->view('charity.requests.create', [
             'eventCosts' => $eventCosts,
             'members' => $members,
             'maxSepaPartyNameLength' => CharityPaymentReadiness::MAX_SEPA_PARTY_NAME_LENGTH,
-        ]);
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function store(Request $request, CharitySessionService $charitySession): RedirectResponse

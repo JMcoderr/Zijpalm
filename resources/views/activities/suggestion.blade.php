@@ -3,20 +3,8 @@
     <x-zijpalm-div :editable="false" color="transparent" title="Idee voor een activiteit?" />
 
     <x-zijpalm-div :editable="false" color="light" width="w-full sm:w-2/3" class="text-zinc-900">
-        @if(session('success'))
-            <div class="mb-4 p-3 bg-green-100 border border-green-300 text-green-900 rounded-sm font-semibold">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if(session('error'))
-            <div class="mb-4 p-3 bg-red-100 border border-red-300 text-red-900 rounded-sm font-semibold">
-                {{ session('error') }}
-            </div>
-        @endif
-
         <p class="font-semibold text-zinc-900">
-            Vul hieronder je idee in. Velden zijn verplicht behalve bijlagen.
+            Vul je idee in. Je hoeft geen bijlage toe te voegen.
         </p>
 
         <form id="suggestion-form" method="POST" action="{{ route('activity.processSuggestion') }}" enctype="multipart/form-data" class="flex flex-col gap-y-3 mt-4">
@@ -42,7 +30,7 @@
 
             <div>
                 <label for="activity_name" class="block font-bold text-zinc-900 mb-1">Voor te stellen activiteit</label>
-                <input type="text" id="activity_name" name="activity_name" required maxlength="255" value="{{ old('activity_name') }}" placeholder="Voorgestelde activeit"
+                <input type="text" id="activity_name" name="activity_name" required maxlength="255" value="{{ old('activity_name') }}" placeholder="Naam van je activiteit"
                        class="w-full h-11 px-3 rounded-sm shadow-sm bg-zinc-100 text-black placeholder:text-zinc-700 border border-zinc-300 focus:outline-0" />
                 @error('activity_name')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -62,10 +50,10 @@
 
             <div>
                 <label for="attachments" class="block font-bold text-zinc-900 mb-1">Bijlagen toevoegen (optioneel)</label>
-                <input type="file" id="attachments" name="attachments[]" multiple accept="image/*,application/pdf,.doc,.docx"
+                <input type="file" id="attachments" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx"
                        class="w-full h-11 px-3 rounded-sm shadow-sm bg-zinc-100 text-black border border-zinc-300 file:mr-3 file:px-3 file:py-2 file:border-0 file:bg-zijpalm-500 file:text-white" />
-                <p class="mt-1 text-sm text-zinc-700">Toegestane typen: afbeelding, PDF, DOC, DOCX. Max 10MB per bestand.</p>
-                <div id="file-preview" class="mt-2 text-sm text-zinc-800"></div>
+                <p class="mt-1 text-sm text-zinc-700">Kies een JPG, PNG, GIF, WebP, PDF, DOC of DOCX. Maximaal 10 MB per bestand.</p>
+                <div id="file-preview" class="mt-2 text-sm text-zinc-800" role="status"></div>
                 @error('attachments')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
@@ -86,13 +74,20 @@
         const filePreview = document.getElementById('file-preview');
 
         fileInput.addEventListener('change', function () {
+            filePreview.replaceChildren();
             if (!this.files.length) {
-                filePreview.innerHTML = '';
                 return;
             }
 
-            const names = Array.from(this.files).map((file) => `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
-            filePreview.innerHTML = `<strong>Geselecteerd:</strong><br>${names.join('<br>')}`;
+            const label = document.createElement('strong');
+            label.textContent = 'Geselecteerd:';
+            filePreview.append(label);
+
+            for (const file of this.files) {
+                const name = document.createElement('div');
+                name.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+                filePreview.append(name);
+            }
         });
     </script>
 </x-page-wrapper>

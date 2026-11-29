@@ -544,7 +544,7 @@ class AdminController extends Controller
                 'error' => $exception->getMessage(),
             ]);
 
-            return back()->with('error', 'De betaling kon niet bij Mollie worden gecontroleerd of geannuleerd. De bestelling is niet verwijderd. Mollie meldt: ' . $exception->getMessage());
+            return back()->with('error', 'De bestelling is niet verwijderd. We konden de betaling niet controleren of stoppen. Probeer het over een paar minuten opnieuw.');
         }
 
         $result = DB::transaction(function () use ($order) {

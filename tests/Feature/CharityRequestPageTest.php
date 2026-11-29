@@ -77,6 +77,8 @@ it('shows active choices and only the member details needed for selection', func
         ],
     ])->get(route('charity.requests.create'));
 
+    expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+
     $response->assertOk()
         ->assertSee('Active occasion')
         ->assertDontSee('Ended occasion')

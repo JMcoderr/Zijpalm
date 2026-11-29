@@ -132,3 +132,25 @@ it('does not delete an order Mollie reports as paid', function () {
     expect(Order::find($order->id))->not->toBeNull()
         ->and($payment->fresh()->status)->toBe(PaymentStatus::paid);
 });
+
+it('explains that the order was kept when checking the payment fails', function () {
+    $payment = Payment::create([
+        'mollieId' => 'tr_unavailable',
+        'description' => 'Bestelling #test',
+        'status' => PaymentStatus::pending,
+        'price' => 20,
+    ]);
+    $order = Order::create([
+        'user_id' => User::factory()->create()->id,
+        'payment_id' => $payment->id,
+    ]);
+    Mollie::shouldReceive('api')->once()->andThrow(new RuntimeException('Internal payment transport error'));
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->delete(route('admin.orders.destroy', $order))
+        ->assertRedirect()
+        ->assertSessionHas('error', 'De bestelling is niet verwijderd. We konden de betaling niet controleren of stoppen. Probeer het over een paar minuten opnieuw.');
+
+    expect(Order::find($order->id))->not->toBeNull()
+        ->and($payment->fresh()->status)->toBe(PaymentStatus::pending);
+});

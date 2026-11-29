@@ -2,9 +2,6 @@
 <x-page-wrapper :page="$product->isActivityProduct() ? 'Activiteit bekijken' : 'Product bekijken'">
 	<x-zijpalm-div color="transparent" :title="$product->name" :editable="false" class="max-w-full! [&>p]:wrap-anywhere"/>
 
-	@if (session('error'))
-		<x-zijpalm-div color="light" :editable="false" width="min-w-min" title="Fout" text="{{ session('error') }}" error />
-	@endif
 	@if($errors->any())
 		<x-zijpalm-div color="light" :editable="false" :title="$product->isActivityProduct() ? 'Controleer je aanmelding' : 'Controleer je bestelling'" width="w-full" error>
 			<ul role="alert">
