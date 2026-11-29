@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\CharityAdmin;
 use App\Models\CharityEvent;
 use App\Models\CharityEventCost;
 use Illuminate\Database\QueryException;
@@ -93,4 +94,55 @@ it('keeps events and cost history when rolling back would remove data', function
     expect(fn () => $events->down())->toThrow(RuntimeException::class, 'Cannot roll back charity events');
     $this->assertModelExists($event);
     $this->assertModelExists($cost);
+});
+
+it('only lets Lief and Leed superadmins open the cost overview', function () {
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $overview = route('charity.event-costs.index');
+    $login = route('charity.login');
+
+    $this->get($overview)->assertRedirect($login);
+
+    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
+    $this->withSession([
+        'charity_magic' => [
+            'email' => $admin->employee,
+            'expires_at' => now()->addHour()->timestamp,
+        ],
+    ])->get($overview)->assertForbidden();
+
+    $this->get($login)->assertDontSee($overview);
+
+    $admin->forceFill(['super' => now()])->save();
+
+    $this->get($login)->assertSee($overview);
+    $this->get($overview)->assertOk()->assertSeeText('Er zijn nog geen bedragen ingesteld.');
+});
+
+it('shows earlier and upcoming amounts with their own dates', function () {
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
+    $admin->forceFill(['super' => now()])->save();
+    $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
+    $event->eventCosts()->create([
+        'amount' => '25.00',
+        'start_date' => '2025-01-01 09:00:00',
+        'end_date' => '2025-06-01 09:00:00',
+    ]);
+    $event->eventCosts()->create([
+        'amount' => '37.50',
+        'start_date' => '2099-06-01 12:00:00',
+    ]);
+
+    $this->withSession([
+        'charity_magic' => [
+            'email' => $admin->employee,
+            'expires_at' => now()->addHour()->timestamp,
+        ],
+    ])->get(route('charity.event-costs.index'))
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            'Voorbeeldgelegenheid', '37,50', '01-06-2099 12:00', 'Geen einddatum',
+            'Voorbeeldgelegenheid', '25,00', '01-01-2025 09:00', '01-06-2025 09:00',
+        ]);
 });
