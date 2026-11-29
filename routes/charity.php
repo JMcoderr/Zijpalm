@@ -16,6 +16,10 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
         ->middleware('charity.super')
         ->name('event-costs.index');
 
+    Route::post('gelegenheden/bedragen', [CharityEventCostController::class, 'store'])
+        ->middleware('charity.super')
+        ->name('event-costs.store');
+
     Route::get('aanvragen', [CharityRequestController::class, 'create'])
         ->middleware('charity.session')
         ->name('requests.create');
