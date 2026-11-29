@@ -31,7 +31,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class CharityRequestController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
         // Load only the details needed for review; bank data stays out of this page.
         $requests = CharityRequest::query()
@@ -52,9 +52,9 @@ class CharityRequestController extends Controller
             ->orderByDesc('created_at')
             ->paginate(15);
 
-        return view('charity.requests.index', [
-            'requests' => $requests,
-        ]);
+        return response()
+            ->view('charity.requests.index', ['requests' => $requests])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function paymentOverview(Request $request, CharityPaymentReadiness $paymentReadiness): Response
