@@ -228,5 +228,8 @@
         >
             Terug naar Lief & Leed
         </a>
+        <flux:button :href="route('charity.requests.payment-report')" class="w-full">
+            Betaalde aanvragen exporteren
+        </flux:button>
     </div>
 </x-layouts.auth>

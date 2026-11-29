@@ -77,4 +77,32 @@ class CharityEventCostController extends Controller
 
         return redirect()->route('charity.event-costs.index')->with('status', 'Het bedrag is toegevoegd.');
     }
+
+    public function close(Request $request, CharityEventCost $charityEventCost): RedirectResponse
+    {
+        $tomorrow = now(self::TIMEZONE)->addDay()->toDateString();
+        $data = $request->validateWithBag('closePeriod', [
+            'closing_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:'.$tomorrow],
+        ], [
+            'closing_date.after_or_equal' => 'Kies morgen of een latere datum.',
+        ]);
+
+        $endsAt = Carbon::parse($data['closing_date'], self::TIMEZONE)->startOfDay()->utc();
+
+        DB::transaction(function () use ($charityEventCost, $endsAt): void {
+            // Use the same event lock as amount entry so the periods stay consistent.
+            $event = CharityEvent::query()->lockForUpdate()->findOrFail($charityEventCost->charity_event_id);
+            $cost = $event->eventCosts()->findOrFail($charityEventCost->id);
+
+            if ($cost->end_date !== null || $endsAt->lessThanOrEqualTo($cost->start_date)) {
+                throw ValidationException::withMessages([
+                    'closing_date' => 'Alleen een open periode kan worden afgesloten, na de ingangsdatum.',
+                ])->errorBag('closePeriod');
+            }
+
+            $cost->update(['end_date' => $endsAt]);
+        });
+
+        return redirect()->route('charity.event-costs.index')->with('status', 'De einddatum is ingesteld. Je kunt op die datum een nieuw bedrag laten ingaan.');
+    }
 }

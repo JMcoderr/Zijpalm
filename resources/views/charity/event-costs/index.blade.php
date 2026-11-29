@@ -7,6 +7,30 @@
 
         <x-auth-session-status :status="session('status')" />
 
+        <div class="space-y-4 rounded-lg border border-zinc-200 p-4">
+            <h2 class="font-semibold">Gelegenheden beheren</h2>
+            @error('title', 'event')
+                <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
+            @enderror
+            <form method="POST" action="{{ route('charity.events.store') }}" class="space-y-2">
+                @csrf
+                <flux:input name="title" label="Naam van de nieuwe gelegenheid" maxlength="255" required />
+                <flux:button type="submit" variant="filled">Gelegenheid toevoegen</flux:button>
+            </form>
+
+            @foreach ($events as $event)
+                <details>
+                    <summary class="cursor-pointer text-sm">{{ $event->title }} aanpassen</summary>
+                    <form method="POST" action="{{ route('charity.events.update', $event) }}" class="space-y-2 py-2">
+                        @csrf
+                        @method('PATCH')
+                        <flux:input name="title" label="Naam" maxlength="255" :value="$event->title" required />
+                        <flux:button type="submit" variant="filled">Naam opslaan</flux:button>
+                    </form>
+                </details>
+            @endforeach
+        </div>
+
         @if ($events->isNotEmpty())
             <form method="POST" action="{{ route('charity.event-costs.store') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
                 @csrf
@@ -28,12 +52,27 @@
             <p class="text-sm text-zinc-600">Er zijn nog geen gelegenheden. Je kunt daarom nog geen bedrag toevoegen.</p>
         @endif
 
+        @error('closing_date', 'closePeriod')
+            <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
+        @enderror
+
         @forelse ($eventCosts as $eventCost)
             <div class="space-y-1 rounded-lg border border-zinc-200 p-4 text-sm">
                 <h2 class="font-semibold">{{ $eventCost->event->title }}</h2>
                 <p>Bedrag: &euro; {{ number_format((float) $eventCost->amount, 2, ',', '.') }}</p>
                 <p>Geldig vanaf: {{ $eventCost->start_date->setTimezone($timezone)->format('d-m-Y H:i') }}</p>
                 <p>Geldig tot: {{ $eventCost->end_date?->setTimezone($timezone)->format('d-m-Y H:i') ?? 'Geen einddatum' }}</p>
+                @if ($eventCost->end_date === null)
+                    <details>
+                        <summary class="cursor-pointer">Periode afsluiten</summary>
+                        <form method="POST" action="{{ route('charity.event-costs.close', $eventCost) }}" class="space-y-2 py-2">
+                            @csrf
+                            @method('PATCH')
+                            <flux:input name="closing_date" label="Geldig tot (niet inbegrepen)" type="date" required />
+                            <flux:button type="submit" variant="filled">Einddatum instellen</flux:button>
+                        </form>
+                    </details>
+                @endif
             </div>
         @empty
             <p class="text-sm text-zinc-600">Er zijn nog geen bedragen ingesteld.</p>

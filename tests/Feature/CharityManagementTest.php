@@ -1,0 +1,158 @@
+<?php
+
+use App\CharityRequestStatus;
+use App\Models\CharityAdmin;
+use App\Models\CharityEvent;
+use App\Models\CharityMember;
+use App\Models\CharityRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $this->travelTo(now()->setDate(2026, 12, 1)->setTime(12, 0));
+    $this->admin = CharityAdmin::create(['employee' => 'admin@example.test']);
+    $this->withSession([
+        'charity_magic' => ['email' => $this->admin->employee, 'expires_at' => now()->addHour()->timestamp],
+    ]);
+});
+
+it('keeps new management, imports and exports out of regular admin access', function () {
+    $member = CharityMember::create(['full_name' => 'Voorbeeldlid']);
+    $event = CharityEvent::create(['title' => 'Voorbeeld']);
+    $cost = $event->eventCosts()->create(['amount' => '20.00', 'start_date' => '2025-01-01']);
+
+    $this->post(route('charity.events.store'))->assertForbidden();
+    $this->patch(route('charity.event-costs.close', $cost))->assertForbidden();
+    $this->patch(route('charity.members.update', $member))->assertForbidden();
+    $this->post(route('charity.members.import'))->assertForbidden();
+    foreach (['charity.members.index', 'charity.members.export', 'charity.admins.index', 'charity.requests.payment-report'] as $name) {
+        $this->get(route($name))->assertForbidden();
+    }
+});
+
+it('renames an occasion and closes its period without changing the existing amount', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $overview = route('charity.event-costs.index');
+    $this->post(route('charity.events.store'), ['title' => 'Geboorte'])->assertRedirect($overview);
+    $event = CharityEvent::query()->sole();
+    $cost = $event->eventCosts()->create(['amount' => '20.00', 'start_date' => '2025-01-01']);
+
+    $this->patch(route('charity.events.update', $event), ['title' => 'Gezinsuitbreiding'])->assertRedirect($overview);
+    $this->assertDatabaseHas('charity_events', ['id' => $event->id, 'title' => 'Gezinsuitbreiding']);
+    $this->get($overview)->assertOk()->assertSeeText('Periode afsluiten');
+
+    $closeUrl = route('charity.event-costs.close', $cost);
+    $this->patch($closeUrl, ['closing_date' => '2026-12-01'])
+        ->assertSessionHasErrors(['closing_date'], null, 'closePeriod');
+    $this->patch($closeUrl, ['closing_date' => '2026-12-02'])->assertRedirect($overview);
+    $this->patch($closeUrl, ['closing_date' => '2026-12-03'])
+        ->assertSessionHasErrors(['closing_date'], null, 'closePeriod');
+    $this->assertDatabaseHas('charity_event_costs', [
+        'id' => $cost->id, 'amount' => 20, 'end_date' => '2026-12-01 23:00:00',
+    ]);
+
+    $this->post(route('charity.event-costs.store'), [
+        'charity_event_id' => $event->id, 'amount' => '25.00', 'start_date' => '2026-12-02',
+    ])->assertRedirect($overview)->assertSessionHasNoErrors();
+});
+
+it('adds and edits a member and can restore them without deleting history', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $index = route('charity.members.index');
+    $this->get($index)->assertOk()->assertSeeText('Leden importeren');
+    $this->post(route('charity.members.store'), ['full_name' => 'Nieuw lid'])->assertRedirect($index);
+    $member = CharityMember::query()->sole();
+
+    $this->get(route('charity.members.edit', $member))->assertOk()->assertSee('Nieuw lid');
+    $this->patch(route('charity.members.update', $member), ['full_name' => 'Gewijzigd lid'])->assertRedirect($index);
+    $this->delete(route('charity.members.archive', $member))->assertRedirect($index);
+    $this->assertSoftDeleted($member);
+    $this->get(route('charity.members.edit', $member))->assertOk()->assertSeeText('Weer actief maken');
+    $this->patch(route('charity.members.restore', $member))->assertRedirect($index);
+    $this->assertDatabaseHas('charity_members', ['id' => $member->id, 'full_name' => 'Gewijzigd lid', 'deleted_at' => null]);
+});
+
+it('validates all CSV rows before adding members and does not match them by email', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $existing = CharityMember::create(['full_name' => 'Bestaand', 'email' => 'shared@example.test']);
+    $header = "full_name,email,dob,years_of_service\n";
+    $row = "\"Nieuw, lid\",shared@example.test,,2020-03-01\n";
+    $url = route('charity.members.import');
+
+    $this->post($url, ['members_file' => UploadedFile::fake()->createWithContent('leden.csv', $header.$row."Fout,geen-email,,\n")])
+        ->assertSessionHasErrors(['members_file'], null, 'import');
+    $this->assertDatabaseCount('charity_members', 1);
+
+    $this->post($url, ['members_file' => UploadedFile::fake()->createWithContent('leden.csv', "\xEF\xBB\xBF".$header.$row)])
+        ->assertRedirect(route('charity.members.index'))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('charity_members', ['id' => $existing->id, 'full_name' => 'Bestaand']);
+    $imported = CharityMember::query()->where('full_name', 'Nieuw, lid')->sole();
+    expect($imported->years_of_service->toDateString())->toBe('2020-03-01');
+    $this->assertDatabaseCount('charity_members', 2);
+});
+
+it('grants and revokes ordinary admin rights without allowing superadmin removal', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $index = route('charity.admins.index');
+    $this->get($index)->assertOk()->assertSeeText('Superbeheerder');
+    $url = route('charity.admins.store');
+    $this->post($url, ['employee' => 'admin@outside.test'])->assertSessionHasErrors('employee');
+    $this->post($url, ['employee' => 'New@example.test', 'super' => now()])->assertRedirect($index);
+    $new = CharityAdmin::query()->where('employee', 'new@example.test')->sole();
+    expect($new->hasSuperAccess())->toBeFalse();
+
+    $this->delete(route('charity.admins.destroy', $this->admin))->assertForbidden();
+    $this->delete(route('charity.admins.destroy', $new))->assertRedirect($index);
+    $this->assertModelExists($this->admin);
+    $this->assertModelMissing($new);
+});
+
+it('exports active members as text and only confirmed payments without bank details', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $member = CharityMember::create(['full_name' => '=10+20', 'email' => 'member@example.test', 'dob' => '1985-04-12']);
+    CharityMember::create(['full_name' => 'Oud lid'])->delete();
+
+    $members = $this->get(route('charity.members.export'))->assertDownload('lief-en-leed-leden.xlsx');
+    expect($members->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+    $memberSheet = readCharityManagementSheet($members->streamedContent());
+    expect($memberSheet->getHighestRow())->toBe(2)
+        ->and($memberSheet->getHighestDataColumn())->toBe('C')
+        ->and($memberSheet->getCell('B2')->getValue())->toBe('=10+20')
+        ->and($memberSheet->getCell('B2')->getDataType())->toBe(DataType::TYPE_STRING);
+
+    $event = CharityEvent::create(['title' => 'Voorbeeld']);
+    $cost = $event->eventCosts()->create(['amount' => '25.75', 'start_date' => '2025-01-01']);
+    $paid = CharityRequest::create([
+        'charity_member_id' => $member->id, 'charity_event_cost_id' => $cost->id, 'requester_email' => 'paid@example.test',
+    ]);
+    $paid->forceFill(['status' => CharityRequestStatus::Paid, 'paid_at' => now()])->save();
+    CharityRequest::create([
+        'charity_member_id' => $member->id, 'charity_event_cost_id' => $cost->id, 'requester_email' => 'pending@example.test',
+        'account_name' => 'Private', 'iban' => 'NL91ABNA0417164300',
+    ]);
+
+    $report = $this->get(route('charity.requests.payment-report'))->assertDownload('lief-en-leed-betaald.xlsx');
+    $payments = readCharityManagementSheet($report->streamedContent());
+    expect($payments->toArray(null, true, false))->toBe([
+        ['Aanvraagnummer', 'Gelegenheid', 'Betaaldatum', 'Bedrag (EUR)'],
+        [$paid->id, 'Voorbeeld', '01-12-2026', 25.75],
+    ]);
+});
+
+function readCharityManagementSheet(string $content): Worksheet
+{
+    $path = tempnam(sys_get_temp_dir(), 'charity-report-');
+    try {
+        file_put_contents($path, $content);
+
+        return (new Xlsx)->load($path)->getActiveSheet();
+    } finally {
+        unlink($path);
+    }
+}

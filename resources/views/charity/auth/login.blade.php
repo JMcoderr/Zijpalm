@@ -25,6 +25,12 @@
                     <flux:button variant="filled" :href="route('charity.event-costs.index')" class="w-full">
                         Bedragen per gelegenheid
                     </flux:button>
+                    <flux:button variant="filled" :href="route('charity.members.index')" class="w-full">
+                        Lief &amp; Leed-leden beheren
+                    </flux:button>
+                    <flux:button variant="filled" :href="route('charity.admins.index')" class="w-full">
+                        Lief &amp; Leed-beheerders
+                    </flux:button>
                 @endif
                 <form method="POST" action="{{ route('charity.logout') }}">
                     @csrf
