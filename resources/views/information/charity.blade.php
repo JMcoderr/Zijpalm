@@ -14,8 +14,7 @@
         <x-zijpalm-div class="self-stretch gap-y-2.5 pb-3" :id="$contact->id" :name="$contact->name" :editables="['Tekst']" flex="flex flex-col items-center">
             <flux:icon.document-text class="size-16" />
             <p>{!! $contact->textHTML !!}</p>
-{{--            TODO: change to production url--}}
-            <x-zijpalm-button href="http://liefenleed.zijpalm.nl" target="blank" :label="$contact->title" margin="mt-auto" />
+            <x-zijpalm-button :href="route('charity.requests.create')" :label="$contact->title" margin="mt-auto" />
         </x-zijpalm-div>
     </div>
 </x-page-wrapper>
