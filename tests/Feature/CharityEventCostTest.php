@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\CharityAdmin;
 use App\Models\CharityEvent;
 use App\Models\CharityEventCost;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -94,3 +96,171 @@ it('keeps events and cost history when rolling back would remove data', function
     $this->assertModelExists($event);
     $this->assertModelExists($cost);
 });
+
+it('only lets Lief and Leed superadmins open the cost overview', function () {
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $overview = route('charity.event-costs.index');
+    $store = route('charity.event-costs.store');
+    $login = route('charity.login');
+
+    $this->get($overview)->assertRedirect($login);
+    $this->post($store)->assertRedirect($login);
+
+    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
+    $this->withSession([
+        'charity_magic' => [
+            'email' => $admin->employee,
+            'expires_at' => now()->addHour()->timestamp,
+        ],
+    ])->get($overview)->assertForbidden();
+
+    $this->post($store)->assertForbidden();
+    $this->get($login)->assertDontSee($overview);
+
+    $admin->forceFill(['super' => now()])->save();
+
+    $this->get($login)->assertSee($overview);
+    $this->get($overview)->assertOk()->assertSeeText('Er zijn nog geen bedragen ingesteld.');
+});
+
+it('shows earlier and upcoming amounts with their own dates', function () {
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
+    $admin->forceFill(['super' => now()])->save();
+    $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
+    $event->eventCosts()->create([
+        'amount' => '25.00',
+        'start_date' => '2025-01-01 09:00:00',
+        'end_date' => '2025-06-01 09:00:00',
+    ]);
+    $event->eventCosts()->create([
+        'amount' => '37.50',
+        'start_date' => '2099-06-01 12:00:00',
+    ]);
+
+    $this->withSession([
+        'charity_magic' => [
+            'email' => $admin->employee,
+            'expires_at' => now()->addHour()->timestamp,
+        ],
+    ])->get(route('charity.event-costs.index'))
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            'Voorbeeldgelegenheid', '37,50', '01-06-2099 14:00', 'Geen einddatum',
+            'Voorbeeldgelegenheid', '25,00', '01-01-2025 10:00', '01-06-2025 11:00',
+        ]);
+});
+
+it('adds an amount between adjacent periods using Dutch dates without changing the existing amounts', function () {
+    $this->travelTo(Carbon::parse('2026-03-27 12:00:00', 'UTC'));
+    signInAsCharityEventCostSuperadmin($this);
+
+    $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
+    $previous = $event->eventCosts()->create([
+        'amount' => '25.00',
+        'start_date' => '2025-01-01 00:00:00',
+        'end_date' => '2026-03-28 23:00:00',
+    ]);
+    $next = $event->eventCosts()->create([
+        'amount' => '40.00',
+        'start_date' => '2026-03-29 22:00:00',
+    ]);
+
+    $this->followingRedirects()->post(route('charity.event-costs.store'), [
+        'charity_event_id' => $event->id,
+        'amount' => '37.50',
+        'start_date' => '2026-03-29',
+        'end_date' => '2026-03-30',
+    ])->assertOk()
+        ->assertSeeText('Het bedrag is toegevoegd.')
+        ->assertSeeTextInOrder(['37,50', '29-03-2026 00:00', '30-03-2026 00:00']);
+
+    $this->assertDatabaseHas('charity_event_costs', [
+        'charity_event_id' => $event->id,
+        'amount' => 37.50,
+        'start_date' => '2026-03-28 23:00:00',
+        'end_date' => '2026-03-29 22:00:00',
+    ]);
+    $this->assertDatabaseHas('charity_event_costs', [
+        'id' => $previous->id,
+        'amount' => 25,
+        'end_date' => '2026-03-28 23:00:00',
+    ]);
+    $this->assertDatabaseHas('charity_event_costs', [
+        'id' => $next->id,
+        'amount' => 40,
+        'start_date' => '2026-03-29 22:00:00',
+        'end_date' => null,
+    ]);
+});
+
+it('rejects invalid input and overlapping periods without writing a cost', function () {
+    $this->travelTo(Carbon::parse('2026-03-27 12:00:00', 'UTC'));
+    signInAsCharityEventCostSuperadmin($this);
+
+    $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
+    $event->eventCosts()->create([
+        'amount' => '25.00',
+        'start_date' => '2026-03-28 23:00:00',
+    ]);
+
+    $this->from(route('charity.event-costs.index'))
+        ->post(route('charity.event-costs.store'), [
+            'charity_event_id' => $event->id,
+            'amount' => '37.50',
+            'start_date' => '2026-03-30',
+        ])->assertRedirect(route('charity.event-costs.index'))
+        ->assertSessionHasErrors(['start_date' => 'Deze periode overlapt met een bestaand bedrag voor deze gelegenheid.']);
+
+    $this->get(route('charity.event-costs.index'))
+        ->assertSeeText('Deze periode overlapt met een bestaand bedrag voor deze gelegenheid.');
+
+    $this->post(route('charity.event-costs.store'), [
+        'charity_event_id' => $event->id + 1,
+        'amount' => '37.555',
+        'start_date' => '2026-03-26',
+        'end_date' => '2026-03-25',
+    ])->assertSessionHasErrors(['charity_event_id', 'amount', 'start_date', 'end_date']);
+
+    $this->assertDatabaseCount('charity_event_costs', 1);
+});
+
+it('allows an open-ended amount for a different occasion in the same period', function () {
+    $this->travelTo(Carbon::parse('2026-03-27 12:00:00', 'UTC'));
+    signInAsCharityEventCostSuperadmin($this);
+
+    $otherEvent = CharityEvent::create(['title' => 'Andere gelegenheid']);
+    $otherEvent->eventCosts()->create([
+        'amount' => '25.00',
+        'start_date' => '2025-01-01 00:00:00',
+    ]);
+
+    $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
+    $this->post(route('charity.event-costs.store'), [
+        'charity_event_id' => $event->id,
+        'amount' => '37.50',
+        'start_date' => '2026-03-30',
+        'end_date' => '',
+    ])->assertRedirect(route('charity.event-costs.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('charity_event_costs', [
+        'charity_event_id' => $event->id,
+        'amount' => 37.50,
+        'start_date' => '2026-03-29 22:00:00',
+        'end_date' => null,
+    ]);
+});
+
+function signInAsCharityEventCostSuperadmin(\Tests\TestCase $test): void
+{
+    config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
+    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
+    $admin->forceFill(['super' => now()])->save();
+    $test->withSession([
+        'charity_magic' => [
+            'email' => $admin->employee,
+            'expires_at' => now()->addHour()->timestamp,
+        ],
+    ]);
+}

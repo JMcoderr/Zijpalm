@@ -22,6 +22,9 @@
                     <flux:button variant="filled" :href="route('charity.requests.payment-overview')" class="w-full">
                         Betaaloverzicht
                     </flux:button>
+                    <flux:button variant="filled" :href="route('charity.event-costs.index')" class="w-full">
+                        Bedragen per gelegenheid
+                    </flux:button>
                 @endif
                 <form method="POST" action="{{ route('charity.logout') }}">
                     @csrf

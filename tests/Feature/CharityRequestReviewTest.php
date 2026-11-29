@@ -98,7 +98,7 @@ it('requires a current superadmin to open the payment overview', function () {
         ->assertForbidden();
 });
 
-it('shows only pending requests and leaves private member and bank details off the page', function () {
+it('shows only pending requests and keeps the review page out of caches', function () {
     $this->member->delete();
 
     $acceptedRequest = CharityRequest::create([
@@ -112,9 +112,10 @@ it('shows only pending requests and leaves private member and bank details off t
 
     CharityAdmin::create(['employee' => 'admin@example.test']);
 
-    $this->withSession(charityReviewSession())
-        ->get(route('charity.requests.review'))
-        ->assertOk()
+    $response = $this->withSession(charityReviewSession())
+        ->get(route('charity.requests.review'));
+
+    $response->assertOk()
         ->assertSee('Aanvraag #'.$this->request->id)
         ->assertSee('Support event')
         ->assertSee('employee@example.test')
@@ -127,6 +128,9 @@ it('shows only pending requests and leaves private member and bank details off t
         ->assertDontSee('NL91ABNA0417164300')
         ->assertDontSee('Another Private Account')
         ->assertDontSee('GB82WEST12345698765432');
+
+    expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue()
+        ->and($response->headers->hasCacheControlDirective('private'))->toBeTrue();
 });
 
 it('shows the review link only to an active charity admin', function () {
