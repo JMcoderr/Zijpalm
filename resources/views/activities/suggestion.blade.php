@@ -4,10 +4,10 @@
 
     <x-zijpalm-div :editable="false" color="light" width="w-full sm:w-2/3" class="text-zinc-900">
         <p class="font-semibold text-zinc-900">
-            Vul je idee in. Je hoeft geen bijlage toe te voegen.
+            Beschrijf je idee hieronder. Je kunt geen bestand meesturen.
         </p>
 
-        <form id="suggestion-form" method="POST" action="{{ route('activity.processSuggestion') }}" enctype="multipart/form-data" class="flex flex-col gap-y-3 mt-4">
+        <form id="suggestion-form" method="POST" action="{{ route('activity.processSuggestion') }}" class="flex flex-col gap-y-3 mt-4">
             @csrf
 
             <div>
@@ -48,19 +48,9 @@
                 @enderror
             </div>
 
-            <div>
-                <label for="attachments" class="block font-bold text-zinc-900 mb-1">Bijlagen toevoegen (optioneel)</label>
-                <input type="file" id="attachments" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx"
-                       class="w-full h-11 px-3 rounded-sm shadow-sm bg-zinc-100 text-black border border-zinc-300 file:mr-3 file:px-3 file:py-2 file:border-0 file:bg-zijpalm-500 file:text-white" />
-                <p class="mt-1 text-sm text-zinc-700">Kies een JPG, PNG, GIF, WebP, PDF, DOC of DOCX. Maximaal 10 MB per bestand.</p>
-                <div id="file-preview" class="mt-2 text-sm text-zinc-800" role="status"></div>
-                @error('attachments')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-                @error('attachments.*')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
+            @error('attachments')
+                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+            @enderror
 
             <div class="flex justify-end gap-2 mt-2">
                 <x-zijpalm-button type="redirect" :href="route('activity.index')" label="Annuleren" />
@@ -69,25 +59,4 @@
         </form>
     </x-zijpalm-div>
 
-    <script>
-        const fileInput = document.getElementById('attachments');
-        const filePreview = document.getElementById('file-preview');
-
-        fileInput.addEventListener('change', function () {
-            filePreview.replaceChildren();
-            if (!this.files.length) {
-                return;
-            }
-
-            const label = document.createElement('strong');
-            label.textContent = 'Geselecteerd:';
-            filePreview.append(label);
-
-            for (const file of this.files) {
-                const name = document.createElement('div');
-                name.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
-                filePreview.append(name);
-            }
-        });
-    </script>
 </x-page-wrapper>

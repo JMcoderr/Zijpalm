@@ -5,6 +5,7 @@ use App\Models\Activity;
 use App\Models\Application;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
@@ -18,6 +19,7 @@ it('downloads the participant workbook when a linked member account is missing',
         'status' => ApplicationStatus::Active,
         'email' => 'participant@example.test',
         'phone' => '0612345678',
+        'comment' => '12345',
     ]);
 
     $application->setRelation('user', null);
@@ -34,7 +36,9 @@ it('downloads the participant workbook when a linked member account is missing',
             ->and($sheet->getCell('B3')->getValue())->toBe('Lid (account ontbreekt)')
             ->and($sheet->getCell('C3')->getValue())->toBe('Account niet gevonden')
             ->and($sheet->getCell('D3')->getValue())->toBe('participant@example.test')
-            ->and($sheet->getCell('E3')->getValue())->toBe('0612345678');
+            ->and($sheet->getCell('E3')->getValue())->toBe('0612345678')
+            ->and($sheet->getCell('F3')->getValue())->toBe('12345')
+            ->and($sheet->getCell('F3')->getDataType())->toBe(DataType::TYPE_STRING);
     } finally {
         $spreadsheet?->disconnectWorksheets();
         if (isset($export['filePath']) && is_file($export['filePath'])) {

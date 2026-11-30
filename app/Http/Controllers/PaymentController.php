@@ -72,8 +72,13 @@ class PaymentController extends Controller
     }
 
 
-    public function status(int $paymentId)
+    public function status(Request $request, int $paymentId)
     {
+        // Old return links can still reach the site, but must not disclose a payment's status.
+        if (! $request->hasValidSignature()) {
+            return redirect()->route('home')->with('error', 'We kunnen de betaalstatus via deze link niet tonen.');
+        }
+
         // Load the payment record from the database first.
         $payment = Payment::findOrFail($paymentId);
 
@@ -123,7 +128,7 @@ class PaymentController extends Controller
         $paymentId = $request->input('id');
 
         // If the payment ID is missing, the request is not valid.
-        if (!$paymentId) {
+        if (!is_string($paymentId) || $paymentId === '' || strlen($paymentId) > 255) {
             return response('Bad Request', 400);
         }
 
@@ -168,12 +173,24 @@ class PaymentController extends Controller
             return response('OK');
         }
 
-        $latestStatus = $payment->status;
+        $latestStatus = PaymentStatus::tryFrom($payment->status ?? '');
+
+        // Only accept a provider result for the expected payment and original EUR amount.
+        // For payment links the provider endpoint already restricts results to the given link.
+        if ($latestStatus === null
+            || (!$paymentDB->isPaymentLink && ($payment->id ?? null) !== $paymentDB->mollieId)
+            || ($payment->amount->currency ?? null) !== 'EUR'
+            || ($payment->amount->value ?? null) !== $paymentDB->price) {
+            Log::warning('Mollie payment did not match the stored payment', ['payment_id' => $paymentDB->id]);
+
+            return response('Payment mismatch', 422);
+        }
 
         DB::transaction(function () use ($paymentDB, $payment, $latestStatus) {
             $lockedPayment = Payment::query()->whereKey($paymentDB->id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedPayment->status?->value === $latestStatus) {
+            // A response fetched before another callback confirmed payment must not undo it.
+            if ($lockedPayment->status === $latestStatus || $lockedPayment->status === PaymentStatus::paid) {
                 return;
             }
 
@@ -194,7 +211,7 @@ class PaymentController extends Controller
         });
 
         // Log the webhook so it is easier to debug when Mollie sends something unexpected.
-        Log::debug("[PaymentController] Webhook: Mollie Webhook received for payment ID: {$paymentId}, status: {$latestStatus}");
+        Log::debug("[PaymentController] Webhook: Mollie Webhook received for payment ID: {$paymentId}, status: {$latestStatus->value}");
 
         // Return 200 so Mollie knows the webhook was received correctly.
         return response('OK');

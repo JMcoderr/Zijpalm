@@ -1,6 +1,11 @@
 <?php
 
 use App\Models\Content;
+use App\Models\User;
+use App\Notifications\CustomResetPassword;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\URL;
 
 it('shows informal wording in the reset password mail', function () {
     $content = new Content([
@@ -20,4 +25,19 @@ it('shows informal wording in the reset password mail', function () {
         ->not->toContain('U ontvangt deze email omdat we een wachtwoord reset aanvraag hebben ontvangen voor uw account.')
         ->not->toContain('Als u geen wachtwoord heeft aangevraagd hoedt u verder niks te doen.')
         ->not->toContain('in uw web browser');
+});
+
+it('uses the configured site for the reset link instead of the incoming host', function () {
+    config(['app.url' => 'https://zijpalm.example.test']);
+    URL::setRequest(Request::create('http://internal.example.test'));
+    Cache::put('email-reset-wachtwoord', new Content);
+
+    $mail = (new CustomResetPassword('test-token', 'member@example.test'))->toMail(new User);
+
+    $url = $mail->viewData['resetUrl'];
+    parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $query);
+
+    expect($url)->toStartWith('https://zijpalm.example.test/')
+        ->toContain('test-token')
+        ->and($query['email'] ?? null)->toBe('member@example.test');
 });

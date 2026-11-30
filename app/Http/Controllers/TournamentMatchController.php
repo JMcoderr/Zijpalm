@@ -318,8 +318,13 @@ class TournamentMatchController extends Controller
                 ]);
             }
 
-            // Changing kickoff must not change the result or saved predictions.
-            $lockedMatch->update(['kickoff' => $kickoff]);
+            // A postponed match needs a new reminder after the new kickoff, not after the old one.
+            if ($kickoff->isFuture() && ! $kickoff->equalTo($lockedMatch->kickoff)) {
+                $lockedMatch->result_reminder_sent_at = null;
+            }
+
+            $lockedMatch->kickoff = $kickoff;
+            $lockedMatch->save();
         });
 
         return redirect()

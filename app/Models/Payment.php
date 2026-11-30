@@ -4,6 +4,7 @@
 
 namespace App\Models;
 
+use App\Support\ConfiguredSiteUrl;
 use DateTime;
 use Exception;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -19,17 +20,6 @@ class Payment extends Model
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory;
 
-
-    // protected string $webhookUrl = route('payment.webhook');
-    // protected static string $webhookUrl = 'https://4b34-212-178-86-206.ngrok-free.app/mollie/webhook';
-    protected static string $webhookUrl;
-
-    // Set the default webhook URL for the payment model.
-    // Using booted() to avoid issues with constructor & factory creation.
-    public static function booted()
-    {
-        self::$webhookUrl = route('payment.webhook');
-    }
 
     protected $fillable = [
         'mollieId',
@@ -74,6 +64,7 @@ class Payment extends Model
         ]);
 
         // Make a payment request to Mollie
+        $urls = ConfiguredSiteUrl::generator();
         $molliePayment = Mollie::api()->payments->create([
             'amount' => [
                 'currency' => 'EUR',
@@ -81,8 +72,8 @@ class Payment extends Model
             ],
             'description' => $description,
             'metadata' => $metadata,
-            'redirectUrl' => route('payment.status', $payment->id),
-            'webhookUrl' => self::$webhookUrl,
+            'redirectUrl' => $urls->signedRoute('payment.status', $payment->id),
+            'webhookUrl' => $urls->route('payment.webhook'),
         ]);
 
         if (isset($applicationId)) {
@@ -120,6 +111,7 @@ class Payment extends Model
         ]);
 
         // Create a payment link in Mollie
+        $urls = ConfiguredSiteUrl::generator();
         $molliePayment = Mollie::api()->paymentLinks->create([
             'amount' => [
                 'currency' => 'EUR',
@@ -128,8 +120,8 @@ class Payment extends Model
             'description' => $description,
             'metadata' => $metadata,
             'expiresAt' => $expiresAt?->format(DateTime::ATOM),
-            'redirectUrl' => route('payment.status', $payment->id),
-            'webhookUrl' => self::$webhookUrl,
+            'redirectUrl' => $urls->signedRoute('payment.status', $payment->id),
+            'webhookUrl' => $urls->route('payment.webhook'),
         ]);
 
         if (isset($applicationId)) {

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\ConfiguredSiteUrl;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\URL;
 
 class CharityMagicLinkService
 {
@@ -27,7 +27,7 @@ class CharityMagicLinkService
 
     public function createSignedUrl(string $email, string $token): string
     {
-        return URL::temporarySignedRoute(
+        return ConfiguredSiteUrl::generator()->temporarySignedRoute(
             'charity.magic.verify',
             now()->addMinutes(self::TOKEN_TTL_MINUTES),
             [

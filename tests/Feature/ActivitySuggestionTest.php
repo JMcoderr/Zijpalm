@@ -4,7 +4,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
-it('rejects unsupported attachments before storing or mailing them', function () {
+it('rejects even a normal attachment on the public suggestion form', function () {
     Mail::fake();
     $disk = Storage::fake('local');
 
@@ -13,9 +13,9 @@ it('rejects unsupported attachments before storing or mailing them', function ()
         'email' => 'test@example.test',
         'activity_name' => 'Spelletjesmiddag',
         'description' => 'Samen spelletjes spelen.',
-        'attachments' => [UploadedFile::fake()->create('bijlage.pdf', 5, 'text/html')],
+        'attachments' => [UploadedFile::fake()->create('bijlage.pdf', 5, 'application/pdf')],
     ])->assertRedirect(route('activity.suggestion'))
-        ->assertSessionHasErrors(['attachments.0' => 'Kies een JPG, PNG, GIF, WebP, PDF, DOC of DOCX als bijlage.']);
+        ->assertSessionHasErrors(['attachments' => 'Verstuur je idee zonder bijlage.']);
 
     expect($disk->allFiles())->toBeEmpty();
     Mail::assertNothingSent();
@@ -32,5 +32,5 @@ it('keeps the typed suggestion when mail is unavailable', function () {
         'description' => 'Samen spelletjes spelen.',
     ])->assertRedirect(route('activity.suggestion'))
         ->assertSessionHasInput('description', 'Samen spelletjes spelen.')
-        ->assertSessionHas('error', 'We konden je idee niet versturen. Je tekst staat er nog. Kies eventuele bijlagen opnieuw en probeer het nog eens.');
+        ->assertSessionHas('error', 'We konden je idee niet versturen. Je tekst staat er nog. Probeer het nog eens.');
 });

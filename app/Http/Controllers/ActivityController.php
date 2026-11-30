@@ -82,29 +82,16 @@ class ActivityController extends Controller
             'email' => ['required', 'email'],
             'activity_name' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
-            'attachments' => ['nullable', 'array'],
-            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx', 'max:10240'],
+            // Public suggestions are emailed directly to the board, without a file scanning step.
+            'attachments' => ['prohibited'],
         ], [
             'name.required' => 'Vul je naam in.',
             'email.required' => 'Vul je e-mailadres in.',
             'email.email' => 'Vul een geldig e-mailadres in, zoals naam@voorbeeld.nl.',
             'activity_name.required' => 'Vul de naam van je activiteit in.',
             'description.required' => 'Beschrijf je idee.',
-            'attachments.*.mimes' => 'Kies een JPG, PNG, GIF, WebP, PDF, DOC of DOCX als bijlage.',
-            'attachments.*.max' => 'Een bijlage mag maximaal 10 MB zijn.',
+            'attachments.prohibited' => 'Verstuur je idee zonder bijlage.',
         ]);
-
-        // Prepare attachment file paths if any
-        $attachments = [];
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $path = Storage::disk('local')->put('suggestion_attachments', $file);
-                $attachments[] = [
-                    'name' => $file->getClientOriginalName(),
-                    'path' => $path,
-                ];
-            }
-        }
 
         // Send suggestion email to Zijpalm inbox
         try {
@@ -113,20 +100,18 @@ class ActivityController extends Controller
                     $validated['name'],
                     $validated['email'],
                     $validated['activity_name'],
-                    $validated['description'],
-                    $attachments
+                    $validated['description']
                 )
             );
         } catch (\Throwable $e) {
             // Log any error (including type errors) but don't break the user flow.
             \Illuminate\Support\Facades\Log::error('Failed to send activity suggestion', [
                 'error' => $e->getMessage(),
-                'email' => $validated['email'],
             ]);
 
             return redirect()->route('activity.suggestion')
                 ->withInput($request->only(['name', 'email', 'activity_name', 'description']))
-                ->with('error', 'We konden je idee niet versturen. Je tekst staat er nog. Kies eventuele bijlagen opnieuw en probeer het nog eens.');
+                ->with('error', 'We konden je idee niet versturen. Je tekst staat er nog. Probeer het nog eens.');
         }
 
         return redirect()->route('activity.suggestion')

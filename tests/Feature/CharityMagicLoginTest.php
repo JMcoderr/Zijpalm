@@ -23,12 +23,13 @@ it('shows the separate Lief & Leed login form', function () {
 });
 
 it('sends a signed link to an allowed email address', function () {
+    config(['app.url' => 'https://zijpalm.example.test']);
     Mail::fake();
 
-    $this->post(route('charity.magic.send'), [
+    $this->post('http://internal.example.test/lief-en-leed/login', [
         'email' => ' Employee@Example.test ',
     ])
-        ->assertRedirect(route('charity.login'))
+        ->assertRedirect()
         ->assertSessionHas('status', 'Als het e-mailadres is toegestaan, hebben we een inloglink verstuurd.');
 
     $sentMail = null;
@@ -44,6 +45,7 @@ it('sends a signed link to an allowed email address', function () {
     });
 
     expect($sentMail)->not->toBeNull()
+        ->and($sentMail->url)->toStartWith('https://zijpalm.example.test/lief-en-leed/magic-login?')
         ->and(URL::hasValidSignature(Request::create($sentMail->url)))->toBeTrue();
 });
 

@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
 use App\PaymentStatus;
+use App\Support\ConfiguredSiteUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Mollie\Api\MollieApiClient;
@@ -41,9 +42,11 @@ beforeEach(function () {
     $this->order->products()->attach($this->product, ['quantity' => 2, 'unit_price' => 15.5]);
 });
 
-function mockWebshopPaidPayment(): void
+function mockWebshopPaidPayment(string $value = '31.00', string $currency = 'EUR', string $id = 'tr_notification'): void
 {
     $remotePayment = Mockery::mock();
+    $remotePayment->id = $id;
+    $remotePayment->amount = (object) ['currency' => $currency, 'value' => $value];
     $remotePayment->status = 'paid';
     $remotePayment->paidAt = now()->toIso8601String();
     $remotePayment->metadata = (object) ['newMember' => false];
@@ -54,6 +57,33 @@ function mockWebshopPaidPayment(): void
     $client->payments = $endpoint;
     Mollie::shouldReceive('api')->andReturn($client);
 }
+
+it('shows payment feedback only for a valid return link', function () {
+    foreach ([$this->payment->id, $this->payment->id + 1] as $paymentId) {
+        $this->get(route('payment.status', $paymentId))
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('error', 'We kunnen de betaalstatus via deze link niet tonen.');
+    }
+
+    mockWebshopPaidPayment();
+    $this->get(ConfiguredSiteUrl::generator()->signedRoute('payment.status', $this->payment->id))
+        ->assertRedirect(route('product.index'))
+        ->assertSessionHas('success', 'Betaling gelukt! Je bestelling is ontvangen.');
+});
+
+it('does not process a provider payment that differs from the original charge', function (string $value, string $currency, string $id) {
+    Mail::fake();
+    mockWebshopPaidPayment($value, $currency, $id);
+
+    $this->post(route('payment.webhook'), ['id' => 'tr_notification'])->assertUnprocessable();
+
+    expect($this->payment->fresh()->status)->toBe(PaymentStatus::pending);
+    Mail::assertNothingSent();
+})->with([
+    'amount differs' => ['30.00', 'EUR', 'tr_notification'],
+    'currency differs' => ['31.00', 'USD', 'tr_notification'],
+    'reference differs' => ['31.00', 'EUR', 'tr_other'],
+]);
 
 it('notifies the board and routes the customer confirmation through Power Automate once', function () {
     Mail::fake();
@@ -148,18 +178,20 @@ it('keeps applications pending through Mollie statuses and restores late paid re
     $payment->save();
 
     $remotePayments = [];
-    foreach (['open', 'pending', 'authorized', 'failed', 'paid'] as $status) {
+    foreach (['open', 'pending', 'authorized', 'failed', 'paid', 'pending'] as $status) {
         $remote = Mockery::mock();
+        $remote->id = 'tr_activity_status_transition';
+        $remote->amount = (object) ['currency' => 'EUR', 'value' => '25.00'];
         $remote->status = $status;
         $remote->paidAt = $status === 'paid' ? now()->toIso8601String() : null;
         $remote->shouldReceive('isPaid')->andReturn($status === 'paid');
         $remotePayments[] = $remote;
     }
     $endpoint = Mockery::mock();
-    $endpoint->shouldReceive('get')->with('tr_activity_status_transition')->times(5)->andReturn(...$remotePayments);
+    $endpoint->shouldReceive('get')->with('tr_activity_status_transition')->times(6)->andReturn(...$remotePayments);
     $client = Mockery::mock(MollieApiClient::class);
     $client->payments = $endpoint;
-    Mollie::shouldReceive('api')->times(5)->andReturn($client);
+    Mollie::shouldReceive('api')->times(6)->andReturn($client);
 
     foreach ([
         'open' => \App\ApplicationStatus::Pending,
@@ -172,6 +204,10 @@ it('keeps applications pending through Mollie statuses and restores late paid re
         expect($payment->fresh()->status)->toBe(PaymentStatus::from($status))
             ->and($application->fresh()->status)->toBe($expectedStatus);
     }
+
+    $this->post(route('payment.webhook'), ['id' => 'tr_activity_status_transition'])->assertOk();
+    expect($payment->fresh()->status)->toBe(PaymentStatus::paid)
+        ->and($application->fresh()->status)->toBe($capacityAvailable ? \App\ApplicationStatus::Active : \App\ApplicationStatus::Reserve);
 
     Mail::assertSent(\App\Mail\PaymentFailed::class);
     Mail::assertSent(\App\Mail\ActivityApplied::class, fn ($mail) => $mail->reserve === !$capacityAvailable);
@@ -281,6 +317,8 @@ it('updates linked shop participants on webhooks without duplicate activity emai
     $application = $this->product->fresh()->activity->applications()->sole();
 
     $remote = Mockery::mock();
+    $remote->id = 'tr_notification';
+    $remote->amount = (object) ['currency' => 'EUR', 'value' => '31.00'];
     $remote->status = $status;
     $remote->paidAt = $status === 'paid' ? now()->toIso8601String() : null;
     $remote->metadata = (object) ['newMember' => false];

@@ -4,6 +4,7 @@
 
 namespace App\Notifications;
 
+use App\Support\ConfiguredSiteUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 
@@ -23,10 +24,10 @@ class CustomResetPassword extends ResetPassword
      */
     public function toMail($notifiable): MailMessage
     {
-        $resetUrl = url(route('password.reset', [
+        $resetUrl = ConfiguredSiteUrl::generator()->route('password.reset', [
             'token' => $this->token,
             'email' => $this->recipientEmail,
-        ], false));
+        ]);
 
         return (new MailMessage)
             ->subject('Wachtwoord vergeten #Z')

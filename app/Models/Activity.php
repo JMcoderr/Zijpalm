@@ -477,7 +477,8 @@ class Activity extends Model
         // Set the sheet headers
         foreach ([$activeSheet, $reserveSheet] as $sheet) {
             // Add headers to the active sheet
-            $sheet->setCellValue('A1', $this->title);
+            // Text entered by members or admins must stay literal when opened in Excel.
+            $sheet->setCellValueExplicit('A1', $this->title, DataType::TYPE_STRING);
             $sheet->mergeCells('A1:B1');
             $sheet->getStyle('A1')->getFont()->setBold(true);
             $sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
@@ -502,7 +503,7 @@ class Activity extends Model
             // This is done to make sure the answers are in the same order as the questions
             $col = 8;
             foreach ($this->questions->sortBy('id') as $question) {
-                $sheet->setCellValue([$col, 2], $question->query);
+                $sheet->setCellValueExplicit([$col, 2], $question->query, DataType::TYPE_STRING);
                 $col++;
             }
 
@@ -531,10 +532,10 @@ class Activity extends Model
 
                 $sheet->setCellValue([1, $row], optional($application->created_at)->format('d/m/Y'));
                 $sheet->setCellValue([2, $row], $user ? 'Lid' : 'Lid (account ontbreekt)');
-                $sheet->setCellValue([3, $row], $user?->name ?? 'Account niet gevonden');
-                $sheet->setCellValue([4, $row], $application->email ?: $user?->email);
-                $sheet->setCellValue([5, $row], formatPhoneNumber($application->phone ?: $user?->phone));
-                $sheet->setCellValue([6, $row], $application->comment);
+                $sheet->setCellValueExplicit([3, $row], $user?->name ?? 'Account niet gevonden', DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit([4, $row], $application->email ?: $user?->email, DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit([5, $row], formatPhoneNumber($application->phone ?: $user?->phone), DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit([6, $row], $application->comment, DataType::TYPE_STRING);
                 
                 // Calculate paid amount from payments and keep numeric cell type for Excel formulas
                 $paidAmount = (float) $application->payments->where('status', \App\PaymentStatus::paid)->sum('price');
@@ -557,7 +558,7 @@ class Activity extends Model
                         $answer = $answersByPosition[$index]?->answer;
                     }
 
-                    $sheet->setCellValue([8 + $index, $row], $answer ?? '');
+                    $sheet->setCellValueExplicit([8 + $index, $row], $answer ?? '', DataType::TYPE_STRING);
                 }
 
                 // Sets all to horizontal center
@@ -574,9 +575,9 @@ class Activity extends Model
 
                     $sheet->setCellValue([1, $row], optional($application->created_at)->format('d/m/Y'));
                     $sheet->setCellValue([2, $row], 'Gast');
-                    $sheet->setCellValue([3, $row], $guest->name);
-                    $sheet->setCellValue([4, $row], $guest->email);
-                    $sheet->setCellValue([5, $row], formatPhoneNumber($guest->phone));
+                    $sheet->setCellValueExplicit([3, $row], $guest->name, DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit([4, $row], $guest->email, DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit([5, $row], formatPhoneNumber($guest->phone), DataType::TYPE_STRING);
                     // Column 6 (Comment) empty for guests
                     // Column 7 (Paid amount) empty for guests
 

@@ -3,6 +3,7 @@
 use App\Mail\TournamentResultReminder;
 use App\Models\Tournament;
 use App\Models\User;
+use App\Support\TournamentTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 
@@ -79,6 +80,39 @@ it('sends one reminder digest for past matches without results', function () {
         ->assertExitCode(0);
 
     Mail::assertSentCount(1);
+});
+
+it('reminds the board again only after the new kickoff of a postponed match', function () {
+    Mail::fake();
+    config(['mail.bestuur.address' => 'board@example.com']);
+    $this->travelTo(now()->setDate(2026, 6, 15)->setTime(12, 0));
+    $tournament = Tournament::create(['name' => 'Postponed match', 'team_count' => 2]);
+    $home = $tournament->teams()->create(['name' => 'Home Team']);
+    $away = $tournament->teams()->create(['name' => 'Away Team']);
+    $match = $tournament->matches()->create([
+        'home_team_id' => $home->id,
+        'away_team_id' => $away->id,
+        'stage' => 'group',
+        'round_number' => 1,
+        'match_number' => 1,
+        'kickoff' => now()->subHour(),
+    ]);
+
+    $this->artisan('app:send-tournament-result-reminders')->assertSuccessful();
+    Mail::assertSentCount(1);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.tournaments.matches.reschedule', [$tournament, $match]), [
+            'kickoff_'.$match->id => TournamentTime::toLocalInput(now()->addDays(3)),
+        ])
+        ->assertSessionHas('success', 'Speeltijd bijgewerkt.');
+
+    $this->artisan('app:send-tournament-result-reminders')->assertSuccessful();
+    Mail::assertSentCount(1);
+
+    $this->travel(4)->days();
+    $this->artisan('app:send-tournament-result-reminders')->assertSuccessful();
+    Mail::assertSentCount(2);
 });
 
 it('shows missing results on the tournament dashboard', function () {

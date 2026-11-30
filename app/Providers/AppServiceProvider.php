@@ -4,6 +4,7 @@
 
 namespace App\Providers;
 
+use App\Support\ConfiguredSiteUrl;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Vite;
@@ -40,11 +41,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Override the default reset password notification
         ResetPassword::toMailUsing(function ($notifiable, $token) {
-                // Create the URL as Laravel normally does
-                $url = url(route('password.reset', [
+                $url = ConfiguredSiteUrl::generator()->route('password.reset', [
                     'token' => $token,
                     'email' => $notifiable->getEmailForPasswordReset(),
-                ], false));
+                ]);
 
                 // Get the expiration time from the config
                 // This is the time in minutes that the reset link is valid
