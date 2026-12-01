@@ -19,7 +19,7 @@ it('downloads the participant workbook when a linked member account is missing',
         'status' => ApplicationStatus::Active,
         'email' => 'participant@example.test',
         'phone' => '0612345678',
-        'comment' => '12345',
+        'comment' => '=HYPERLINK("https://example.test","open")',
     ]);
 
     $application->setRelation('user', null);
@@ -37,7 +37,7 @@ it('downloads the participant workbook when a linked member account is missing',
             ->and($sheet->getCell('C3')->getValue())->toBe('Account niet gevonden')
             ->and($sheet->getCell('D3')->getValue())->toBe('participant@example.test')
             ->and($sheet->getCell('E3')->getValue())->toBe('0612345678')
-            ->and($sheet->getCell('F3')->getValue())->toBe('12345')
+            ->and($sheet->getCell('F3')->getValue())->toBe('=HYPERLINK("https://example.test","open")')
             ->and($sheet->getCell('F3')->getDataType())->toBe(DataType::TYPE_STRING);
     } finally {
         $spreadsheet?->disconnectWorksheets();

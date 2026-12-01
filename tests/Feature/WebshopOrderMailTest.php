@@ -65,10 +65,20 @@ it('shows payment feedback only for a valid return link', function () {
             ->assertSessionHas('error', 'We kunnen de betaalstatus via deze link niet tonen.');
     }
 
+    $url = ConfiguredSiteUrl::generator()->temporarySignedRoute(
+        'payment.status',
+        now()->addDays(7),
+        $this->payment->id,
+    );
     mockWebshopPaidPayment();
-    $this->get(ConfiguredSiteUrl::generator()->signedRoute('payment.status', $this->payment->id))
+    $this->get($url)
         ->assertRedirect(route('product.index'))
         ->assertSessionHas('success', 'Betaling gelukt! Je bestelling is ontvangen.');
+
+    $this->travel(8)->days();
+    $this->get($url)
+        ->assertRedirect(route('home'))
+        ->assertSessionHas('error', 'We kunnen de betaalstatus via deze link niet tonen.');
 });
 
 it('does not process a provider payment that differs from the original charge', function (string $value, string $currency, string $id) {

@@ -72,7 +72,8 @@ class Payment extends Model
             ],
             'description' => $description,
             'metadata' => $metadata,
-            'redirectUrl' => $urls->signedRoute('payment.status', $payment->id),
+            // Return links expire so a forwarded receipt cannot reveal payment status indefinitely.
+            'redirectUrl' => $urls->temporarySignedRoute('payment.status', now()->addDays(7), $payment->id),
             'webhookUrl' => $urls->route('payment.webhook'),
         ]);
 
@@ -120,7 +121,8 @@ class Payment extends Model
             'description' => $description,
             'metadata' => $metadata,
             'expiresAt' => $expiresAt?->format(DateTime::ATOM),
-            'redirectUrl' => $urls->signedRoute('payment.status', $payment->id),
+            // Return links expire so a forwarded receipt cannot reveal payment status indefinitely.
+            'redirectUrl' => $urls->temporarySignedRoute('payment.status', now()->addDays(7), $payment->id),
             'webhookUrl' => $urls->route('payment.webhook'),
         ]);
 
