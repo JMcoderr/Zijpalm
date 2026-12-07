@@ -4,6 +4,7 @@ use App\Services\CharitySepaXmlBuilder;
 
 it('builds a SEPA credit transfer document with the correct totals and escaped names', function () {
     $builder = new CharitySepaXmlBuilder;
+    $executionDate = new DateTimeImmutable(today()->addDay()->toDateString());
     $xml = $builder->build(
         'ZPTEST0001',
         [
@@ -22,7 +23,7 @@ it('builds a SEPA credit transfer document with the correct totals and escaped n
         ],
         'Zijpalm & Co',
         'nl91 abna 0417 1643 00',
-        new DateTimeImmutable('2026-12-01'),
+        $executionDate,
         new DateTimeImmutable('2026-11-27T15:00:00+01:00'),
     );
 
@@ -39,7 +40,7 @@ it('builds a SEPA credit transfer document with the correct totals and escaped n
         ->and($xpath->query('/sepa:Document/sepa:CstmrCdtTrfInitn/sepa:GrpHdr/sepa:CtrlSum')->item(0)?->textContent)
         ->toBe('31.55')
         ->and($xpath->query('/sepa:Document/sepa:CstmrCdtTrfInitn/sepa:PmtInf/sepa:ReqdExctnDt/sepa:Dt')->item(0)?->textContent)
-        ->toBe('2026-12-01')
+        ->toBe($executionDate->format('Y-m-d'))
         ->and($xpath->query('/sepa:Document/sepa:CstmrCdtTrfInitn/sepa:PmtInf/sepa:DbtrAcct/sepa:Id/sepa:IBAN')->item(0)?->textContent)
         ->toBe('NL91ABNA0417164300')
         ->and($xpath->query('/sepa:Document/sepa:CstmrCdtTrfInitn/sepa:PmtInf/sepa:CdtTrfTxInf[1]/sepa:Cdtr/sepa:Nm')->item(0)?->textContent)
@@ -60,7 +61,7 @@ it('rejects SEPA XML input that is incomplete, invalid or duplicated', function 
         $payments,
         $debtorName,
         $debtorIban,
-        new DateTimeImmutable('2026-12-01'),
+        new DateTimeImmutable(today()->addDay()->toDateString()),
         new DateTimeImmutable('2026-11-27T14:00:00Z'),
     );
 })->with([
