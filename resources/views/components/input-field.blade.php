@@ -106,7 +106,7 @@
     }
 
     // If the type is a number, don't go under 0 (it doesn't make sense, ever.)
-    if($type === 'number'){
+    if($type === 'number' && $min === null){
         $min = 0;
     }
 

@@ -7,6 +7,13 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ReportRequest extends FormRequest{
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('report-is-year') === '-') {
+            $this->merge(['report-is-year' => null]);
+        }
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -26,7 +33,7 @@ class ReportRequest extends FormRequest{
             'report-title' => ['required','max:255', 'unique:contents,name'],
             'report-file' => ['required','file','mimes:pdf','max:65536'],
             'report-image' => ['nullable','image','max:65536'],
-            'report-is-year' => ['nullable', 'regex:/^\d{4}$|^-$/'],
+            'report-is-year' => ['nullable', 'integer', 'digits:4', 'min:1901', 'max:' . now()->year, 'unique:reports,year'],
 
             // Activity specific information
 //            'activity-select' => ['nullable'],
@@ -56,7 +63,11 @@ class ReportRequest extends FormRequest{
             'report-image.image' => 'De omslag moet een afbeelding zijn.',
             'report-image.max' => 'De omslagafbeelding mag niet groter zijn dan 64MB.',
 
-            'report-is-year.regex' => 'Het jaar moet een heel getal zijn of \'-\' zijn.',
+            'report-is-year.integer' => 'Het jaartal moet een heel getal zijn.',
+            'report-is-year.digits' => 'Het jaartal moet uit vier cijfers bestaan.',
+            'report-is-year.min' => 'Het jaartal moet minimaal 1901 zijn.',
+            'report-is-year.max' => 'Het jaartal mag niet in de toekomst liggen.',
+            'report-is-year.unique' => 'Er bestaat al een jaarverslag voor dit jaar.',
 
             'activity-report-text.required_if' => 'Tekst is verplicht voor activiteitsverslagen.',
             'activity-report-image.required_if' => 'Een afbeelding is verplicht voor activiteitsverslagen.',

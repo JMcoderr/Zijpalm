@@ -38,7 +38,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Return Report create view with the year reports years that are available.
+     * Return the report creation view.
      *
      * @return \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View
      */
@@ -62,10 +62,7 @@ class ReportController extends Controller
         // Needs the boolean from request, for some reason
 //        $yearly = request()->boolean('yearly');
 
-        // Calculate which year options are still available for yearly reports.
-        $yearsAvailable = collect(range(now()->year, now()->subDecade()->year))->diff(Report::whereNotNull('year')->pluck('year'))->values();
-        // Return the view, compact the variables to send with
-        return view('reports.create', compact(['yearsAvailable']));
+        return view('reports.create');
     }
 
     /**
@@ -88,7 +85,7 @@ class ReportController extends Controller
         // Wrap creation in one transaction so report/content stay consistent.
         DB::transaction(function () use ($validated, $imagePath) {
             $report = Report::query()->create([
-                'year' => $validated['report-is-year'] != '-' ? $validated['report-is-year'] : null,
+                'year' => $validated['report-is-year'] ?? null,
                 'imagePath' => $imagePath,
             ]);
 
