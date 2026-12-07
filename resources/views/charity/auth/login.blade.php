@@ -17,6 +17,9 @@
                     <flux:button variant="filled" :href="route('charity.requests.review')" class="w-full">
                         Aanvragen beoordelen
                     </flux:button>
+                    <flux:button variant="filled" :href="route('charity.settings')" class="w-full">
+                        Lief &amp; Leed-instellingen
+                    </flux:button>
                 @endif
                 @if ($isSuperAdmin)
                     <flux:button variant="filled" :href="route('charity.requests.payment-overview')" class="w-full">

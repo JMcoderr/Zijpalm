@@ -44,6 +44,10 @@ return [
         ))),
     ],
 
+    'charity' => [
+        'participants_url' => 'https://82393.afasinsite.nl/hrm-a-z/lief-en-leed',
+    ],
+
     'mailjet' => [
         'key' => env('MAILJET_APIKEY'),
         'secret' => env('MAILJET_APISECRET'),

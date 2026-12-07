@@ -8,6 +8,7 @@ use App\Http\Requests\StoreJoinRequest;
 use App\Mail\BoardNewMembers;
 use App\Mail\NewMember;
 use App\Models\Content;
+use App\Models\CharitySetting;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -62,6 +63,7 @@ class InformationController extends Controller
         $contributions = Content::where('name', 'lief-en-leed-bijdragen')->first();
         $participants = Content::where('name', 'lief-en-leed-deelnemers')->first();
         $contact = Content::where('name', 'lief-en-leed-contact')->first();
+        $participantsLink = CharitySetting::participantsLink();
 
         return view('information.charity', compact(
             'banner',
@@ -69,6 +71,7 @@ class InformationController extends Controller
             'contributions',
             'participants',
             'contact',
+            'participantsLink',
         ));
     }
 
