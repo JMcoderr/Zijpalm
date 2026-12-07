@@ -18,6 +18,7 @@
         @forelse ($tournaments as $tournament)
             @php
                 $registration = $joinedParticipants->get($tournament->id);
+                $hasPaid = $registration?->is_paid ?? false;
                 $nameField = 'display_name_'.$tournament->id;
             @endphp
             <article id="tournament-{{ $tournament->id }}" tabindex="-1" class="mb-3 scroll-mt-24 rounded-xl border border-zinc-200 border-l-2 border-l-zijpalm-400 bg-white p-4 text-zinc-900 last:mb-0 target:ring-2 target:ring-zijpalm-500">
@@ -28,8 +29,10 @@
                             {{ $tournament->starts_at ? 'Start: '.\App\Support\TournamentTime::formatLocal($tournament->starts_at, 'd-m-Y H:i') : 'Startdatum volgt' }}
                         </p>
                     </div>
-                    @if ($registration)
+                    @if ($hasPaid)
                         <span class="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-sm font-semibold text-emerald-800">Je doet mee</span>
+                    @elseif ($registration)
+                        <span class="inline-flex items-center rounded-md bg-amber-50 px-2.5 py-1 text-sm font-semibold text-amber-900">Je betaling is nog niet afgerond</span>
                     @endif
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2 text-sm text-zinc-700">
@@ -48,22 +51,25 @@
                     @auth
                         <details id="registration-{{ $tournament->id }}" class="basis-full" @if ($errors->has($nameField)) open @endif>
                             <summary class="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-zijpalm-50 px-4 text-sm font-semibold text-zijpalm-900 hover:bg-zijpalm-100 focus-visible:outline-2 focus-visible:outline-offset-2">
-                                {{ $registration ? 'Naam wijzigen' : 'Meedoen' }}
+                                    {{ $hasPaid ? 'Naam wijzigen' : ($registration ? 'Betaling afronden' : 'Meedoen') }}
                             </summary>
-                            <form method="POST" action="{{ route($registration ? 'football-pool.display-name.update' : 'football-pool.join', $tournament) }}" class="mt-2 max-w-md rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                                <form method="POST" action="{{ route($hasPaid ? 'football-pool.display-name.update' : 'football-pool.join', $tournament) }}" class="mt-2 max-w-md rounded-lg border border-zinc-200 bg-zinc-50 p-3">
                             @csrf
-                            @if ($registration)
+                                @if ($hasPaid)
                                 @method('PUT')
                             @endif
                             <label for="{{ $nameField }}" class="block text-sm font-semibold text-zinc-900">Kies een bijnaam</label>
                             <p id="{{ $nameField }}-help" class="mt-1 text-xs text-zinc-700">Deze naam is zichtbaar op de ranglijst. Gebruik geen echte naam.</p>
+                                @if ((float) $tournament->entry_fee > 0)
+                                    <p class="mt-2 text-sm font-semibold text-zinc-900">Inschrijfgeld: € {{ number_format((float) $tournament->entry_fee, 2, ',', '.') }}</p>
+                                @endif
                             <div class="mt-2 flex flex-col gap-2 sm:flex-row">
                                 <input id="{{ $nameField }}" name="{{ $nameField }}" type="text" value="{{ old($nameField, $registration?->display_name) }}" maxlength="100" required
                                        aria-describedby="{{ $nameField }}-help{{ $errors->has($nameField) ? ' '.$nameField.'-error' : '' }}"
                                        @error($nameField) aria-invalid="true" @enderror
                                        class="h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 focus:border-zijpalm-700 focus:outline-none focus:ring-2 focus:ring-zijpalm-200">
                                 <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-zijpalm-700 px-5 py-2 text-sm font-semibold text-white hover:bg-zijpalm-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zijpalm-700">
-                                    {{ $registration ? 'Naam opslaan' : 'Aanmelden' }}
+                                    {{ $hasPaid ? 'Naam opslaan' : ((float) $tournament->entry_fee > 0 ? 'Aanmelden en betalen' : 'Aanmelden') }}
                                 </button>
                             </div>
                             @error($nameField)

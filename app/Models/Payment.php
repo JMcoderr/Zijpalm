@@ -27,6 +27,7 @@ class Payment extends Model
         'status',
         'price',
         'isPaymentLink',
+        'tournament_participant_id',
     ];
 
     protected $casts = [
@@ -49,8 +50,19 @@ class Payment extends Model
         return $this->hasOne(Order::class);
     }
 
+    public function tournamentParticipant()
+    {
+        return $this->belongsTo(TournamentParticipant::class);
+    }
+
     // This function creates a payment in Mollie and stores it in the database
-    public static function generatePayment($price, $description, $applicationId, $metadata = null): Payment
+    public static function generatePayment(
+        $price,
+        $description,
+        $applicationId = null,
+        $metadata = null,
+        $tournamentParticipantId = null,
+    ): Payment
     {
         // Ensure the price is a valid decimal number
         $price = number_format((float)$price, 2, '.', '');
@@ -79,6 +91,10 @@ class Payment extends Model
 
         if (isset($applicationId)) {
             $payment->application_id = $applicationId;
+        }
+
+        if (isset($tournamentParticipantId)) {
+            $payment->tournament_participant_id = $tournamentParticipantId;
         }
 
         $payment->mollieId = $molliePayment->id;

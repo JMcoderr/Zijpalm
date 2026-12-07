@@ -63,6 +63,7 @@ class TournamentLeaderboardController extends Controller
     private function buildLeaderboard(Tournament $tournament, ?int $currentUserId = null): Collection
     {
         $participants = $tournament->participants()
+            ->where('is_paid', true)
             ->select(['id', 'user_id', 'display_name'])
             ->withSum('predictions as total_points', 'points')
             ->get();

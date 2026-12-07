@@ -12,11 +12,13 @@ class Tournament extends Model
         'team_count',
         'description',
         'starts_at',
+        'entry_fee',
     ];
 
     protected $casts = [
         'team_count' => 'integer',
         'starts_at' => 'datetime',
+        'entry_fee' => 'decimal:2',
     ];
 
     public function teams(): HasMany

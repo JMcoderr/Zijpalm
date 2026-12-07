@@ -2,26 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Payment;
 use App\Models\Tournament;
 use App\Models\TournamentParticipant;
+use App\PaymentStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Mollie\Laravel\Facades\Mollie;
 
 class TournamentParticipantController extends Controller
 {
     public function index(Request $request): View
     {
         $tournaments = Tournament::query()
-            ->withCount(['teams', 'participants', 'matches'])
+            ->withCount([
+                'teams',
+                'participants as participants_count' => fn ($query) => $query->where('is_paid', true),
+                'matches',
+            ])
             ->orderBy('starts_at')
             ->orderBy('name')
             ->get();
 
         $joinedParticipants = $request->user()
             ?->tournamentParticipations()
-            ->get(['id', 'tournament_id', 'display_name'])
+            ->get(['id', 'tournament_id', 'display_name', 'is_paid'])
             ->keyBy('tournament_id') ?? collect();
 
         return view('football-pool.index', [
@@ -32,35 +39,69 @@ class TournamentParticipantController extends Controller
 
     public function store(Request $request, Tournament $tournament): RedirectResponse
     {
-        $existingParticipant = $request->user()
+        $participant = $request->user()
             ->tournamentParticipations()
             ->where('tournament_id', $tournament->id)
-            ->exists();
+            ->first();
 
-        if ($existingParticipant) {
+        if ($participant?->is_paid) {
             return redirect()
                 ->route('football-pool.index')
                 ->with('error', 'Je bent al aangemeld voor dit toernooi.');
         }
 
-        $displayName = $this->validatedDisplayName($request, $tournament);
+        $displayName = $this->validatedDisplayName($request, $tournament, $participant);
+        $entryFee = (float) ($tournament->entry_fee ?? 0);
 
-        $participant = $request->user()
-            ->tournamentParticipations()
-            ->firstOrCreate([
-                'tournament_id' => $tournament->id,
-            ], [
+        $participant ??= $request->user()->tournamentParticipations()->firstOrCreate(
+            ['tournament_id' => $tournament->id],
+            [
                 'display_name' => $displayName,
-            ]);
+                'is_paid' => $entryFee <= 0,
+            ],
+        );
 
-        $message = $participant->wasRecentlyCreated
-            ? 'Je bent aangemeld voor het toernooi.'
-            : 'Je bent al aangemeld voor dit toernooi.';
-        $flashType = $participant->wasRecentlyCreated ? 'success' : 'error';
+        $participant->update([
+            'display_name' => $displayName,
+            'is_paid' => $entryFee <= 0,
+        ]);
 
-        return redirect()
-            ->route('football-pool.index')
-            ->with($flashType, $message);
+        if ($entryFee <= 0) {
+            return redirect()
+                ->route('football-pool.index')
+                ->with('success', 'Je bent aangemeld voor het toernooi.');
+        }
+
+        $pendingPayment = $participant->payments()
+            ->whereIn('status', [PaymentStatus::open, PaymentStatus::pending, PaymentStatus::authorized])
+            ->latest('created_at')
+            ->first();
+
+        if ($pendingPayment) {
+            $molliePayment = Mollie::api()->payments->get($pendingPayment->mollieId);
+
+            if (($molliePayment->status ?? null) === PaymentStatus::paid->value) {
+                return redirect()
+                    ->route('football-pool.index')
+                    ->with('success', 'Je betaling is ontvangen. Je deelname wordt bevestigd zodra de betaling is verwerkt.');
+            }
+
+            $checkoutUrl = $molliePayment->_links->checkout->href ?? null;
+            if (is_string($checkoutUrl) && $checkoutUrl !== '') {
+                return redirect($checkoutUrl, 303);
+            }
+        }
+
+        $payment = Payment::generatePayment(
+            $entryFee,
+            "Inschrijving voor voetbalpoule '{$tournament->name}'",
+            metadata: ['tournament_id' => $tournament->id, 'participant_id' => $participant->id],
+            tournamentParticipantId: $participant->id,
+        );
+
+        $checkoutUrl = Mollie::api()->payments->get($payment->mollieId)->_links->checkout->href;
+
+        return redirect($checkoutUrl, 303);
     }
 
     public function updateDisplayName(Request $request, Tournament $tournament): RedirectResponse

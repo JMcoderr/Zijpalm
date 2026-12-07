@@ -20,7 +20,7 @@ class TournamentController extends Controller
                 'teams',
                 'matches',
                 'matches as missing_results_count' => fn (Builder $query) => $query->missingResult(),
-                'participants',
+                'participants as participants_count' => fn (Builder $query) => $query->where('is_paid', true),
             ])
             ->orderBy('starts_at')
             ->orderBy('name')
@@ -43,6 +43,7 @@ class TournamentController extends Controller
         $tournament->load([
             // Only load public participant details for this overview.
             'participants' => fn ($query) => $query
+                ->where('is_paid', true)
                 ->select(['id', 'tournament_id', 'display_name', 'created_at'])
                 ->orderBy('id'),
             'teams.group',
@@ -152,6 +153,7 @@ class TournamentController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'team_count' => ['required', 'integer', 'min:2', 'max:65535'],
             'description' => ['nullable', 'string'],
+            'entry_fee' => ['nullable', 'numeric', 'decimal:0,2', 'min:1', 'max:999999.99'],
             'starts_at' => ['bail', 'nullable', 'date_format:Y-m-d\TH:i', TournamentTime::validateLocalInput(...)],
         ], [
             'name.required' => 'Vul een naam in.',
@@ -161,6 +163,10 @@ class TournamentController extends Controller
             'team_count.min' => 'Een toernooi moet minimaal twee teams hebben.',
             'team_count.max' => 'Het aantal teams is te hoog.',
             'description.string' => 'De omschrijving moet tekst zijn.',
+            'entry_fee.numeric' => 'Vul een geldig bedrag in.',
+            'entry_fee.decimal' => 'Het bedrag mag maximaal twee decimalen hebben.',
+            'entry_fee.min' => 'Het inschrijfgeld moet minimaal € 1,00 zijn.',
+            'entry_fee.max' => 'Het inschrijfgeld mag niet hoger zijn dan € 999.999,99.',
             'starts_at.date_format' => 'Vul een geldige startdatum en tijd in.',
         ]);
 

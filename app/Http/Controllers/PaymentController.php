@@ -105,6 +105,21 @@ class PaymentController extends Controller
 
         $status = $paymentMollie->status ?? 'unknown';
 
+        if ($payment->tournamentParticipant()->exists()) {
+            if ($status === PaymentStatus::paid->value) {
+                return redirect()->route('football-pool.index')
+                    ->with('success', 'Je betaling is ontvangen. Je deelname wordt bevestigd zodra de betaling is verwerkt.');
+            }
+
+            if (in_array($status, [PaymentStatus::failed->value, PaymentStatus::canceled->value, PaymentStatus::expired->value], true)) {
+                return redirect()->route('football-pool.index')
+                    ->with('error', 'De betaling is niet afgerond. Meld je opnieuw aan om het nog een keer te proberen.');
+            }
+
+            return redirect()->route('football-pool.index')
+                ->with('error', 'De betaling wordt nog verwerkt. Je deelname verschijnt zodra de betaling is bevestigd.');
+        }
+
         // Order payments should return to the shop flow with explicit user feedback.
         if ($payment->orders()->exists()) {
             if ($status === PaymentStatus::paid->value) {
@@ -205,6 +220,9 @@ class PaymentController extends Controller
             $shopApplication = $lockedPayment->application?->shop_order_id ? $lockedPayment->application : null;
             $shopApplication?->handleNewStatus($lockedPayment);
             $lockedPayment->orders()->each(fn ($order) => $order->handleNewStatus($lockedPayment));
+            if ($latestStatus === PaymentStatus::paid) {
+                $lockedPayment->tournamentParticipant()->update(['is_paid' => true]);
+            }
             if (!$shopApplication) {
                 $lockedPayment->application()->each(fn ($application) => $application->handleNewStatus($lockedPayment, $previousStatus));
             }

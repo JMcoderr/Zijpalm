@@ -26,6 +26,7 @@ class TournamentMatchController extends Controller
         $participant = $request->user()
             ?->tournamentParticipations()
             ->where('tournament_id', $tournament->id)
+            ->where('is_paid', true)
             ->with('predictions')
             ->first();
         $predictions = $participant

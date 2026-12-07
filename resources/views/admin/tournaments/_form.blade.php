@@ -25,6 +25,18 @@
         @enderror
     </div>
 
+    <div class="min-w-0">
+        <label for="entry_fee" class="mb-1 block text-sm font-semibold text-zinc-800">Inschrijfgeld (€)</label>
+        <p id="entry_fee-help" class="mb-2 text-xs text-zinc-600">Laat leeg als meedoen gratis is. Een betaald bedrag is minimaal € 1,00.</p>
+        <input id="entry_fee" name="entry_fee" type="number" value="{{ old('entry_fee', $tournament?->entry_fee) }}" min="1" max="999999.99" step="0.01"
+               aria-describedby="entry_fee-help{{ $errors->has('entry_fee') ? ' entry_fee-error' : '' }}"
+               @error('entry_fee') aria-invalid="true" @enderror
+               class="h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 shadow-sm focus:border-zijpalm-500 focus:outline-0 focus:ring-2 focus:ring-zijpalm-400">
+        @error('entry_fee')
+            <p id="entry_fee-error" role="alert" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+        @enderror
+    </div>
+
     <div class="min-w-0 sm:col-span-2">
         <label for="starts_at" class="mb-1 block text-sm font-semibold text-zinc-800">Startdatum en tijd (optioneel)</label>
         <p id="starts_at-help" class="mb-2 text-xs text-zinc-600">Laat leeg als de datum nog niet bekend is.</p>

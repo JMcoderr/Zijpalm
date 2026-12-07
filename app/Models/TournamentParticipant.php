@@ -12,6 +12,11 @@ class TournamentParticipant extends Model
         'tournament_id',
         'user_id',
         'display_name',
+        'is_paid',
+    ];
+
+    protected $casts = [
+        'is_paid' => 'boolean',
     ];
 
     public function tournament(): BelongsTo
@@ -27,5 +32,10 @@ class TournamentParticipant extends Model
     public function predictions(): HasMany
     {
         return $this->hasMany(TournamentPrediction::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }

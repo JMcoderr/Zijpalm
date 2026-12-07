@@ -18,6 +18,7 @@ class TournamentPredictionController extends Controller
         $participant = $request->user()
             ->tournamentParticipations()
             ->where('tournament_id', $tournament->id)
+            ->where('is_paid', true)
             ->first();
 
         $matches = $participant
@@ -42,6 +43,7 @@ class TournamentPredictionController extends Controller
         $participant = $request->user()
             ->tournamentParticipations()
             ->where('tournament_id', $tournament->id)
+            ->where('is_paid', true)
             ->first();
 
         if (! $participant) {
@@ -140,6 +142,7 @@ class TournamentPredictionController extends Controller
         $participant = $request->user()
             ->tournamentParticipations()
             ->where('tournament_id', $tournament->id)
+            ->where('is_paid', true)
             ->first();
 
         if (! $participant) {
