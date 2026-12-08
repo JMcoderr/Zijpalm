@@ -93,6 +93,11 @@ it('seeds the admin email configured for the environment', function () {
     $previousPasswordEnv = $_ENV['ADMIN_PASSWORD'] ?? null;
     $hadPasswordServer = array_key_exists('ADMIN_PASSWORD', $_SERVER);
     $previousPasswordServer = $_SERVER['ADMIN_PASSWORD'] ?? null;
+    $previousAdminEmail = getenv('ADMIN_EMAIL');
+    $hadAdminEmailEnv = array_key_exists('ADMIN_EMAIL', $_ENV);
+    $previousAdminEmailEnv = $_ENV['ADMIN_EMAIL'] ?? null;
+    $hadAdminEmailServer = array_key_exists('ADMIN_EMAIL', $_SERVER);
+    $previousAdminEmailServer = $_SERVER['ADMIN_EMAIL'] ?? null;
 
     try {
         $email = 'jordy.staging@example.test';
@@ -100,7 +105,12 @@ it('seeds the admin email configured for the environment', function () {
         putenv('ADMIN_PASSWORD='.$password);
         $_ENV['ADMIN_PASSWORD'] = $password;
         $_SERVER['ADMIN_PASSWORD'] = $password;
-        config()->set('app.admin_email', $email);
+        putenv('ADMIN_EMAIL='.$email);
+        $_ENV['ADMIN_EMAIL'] = $email;
+        $_SERVER['ADMIN_EMAIL'] = $email;
+
+        $appConfig = require config_path('app.php');
+        config()->set('app.admin_email', $appConfig['admin_email']);
 
         $this->seed(DatabaseSeeder::class);
 
@@ -126,6 +136,24 @@ it('seeds the admin email configured for the environment', function () {
             $_SERVER['ADMIN_PASSWORD'] = $previousPasswordServer;
         } else {
             unset($_SERVER['ADMIN_PASSWORD']);
+        }
+
+        if ($previousAdminEmail === false) {
+            putenv('ADMIN_EMAIL');
+        } else {
+            putenv('ADMIN_EMAIL='.$previousAdminEmail);
+        }
+
+        if ($hadAdminEmailEnv) {
+            $_ENV['ADMIN_EMAIL'] = $previousAdminEmailEnv;
+        } else {
+            unset($_ENV['ADMIN_EMAIL']);
+        }
+
+        if ($hadAdminEmailServer) {
+            $_SERVER['ADMIN_EMAIL'] = $previousAdminEmailServer;
+        } else {
+            unset($_SERVER['ADMIN_EMAIL']);
         }
     }
 });
