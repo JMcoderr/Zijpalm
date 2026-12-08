@@ -29,7 +29,7 @@ class DatabaseSeeder extends Seeder
         User::factory()->admin()->create([
             'firstName' => 'Zijpalm',
             'lastName' => 'Bestuur',
-            'email' => 'zijpalm@almere.nl',
+            'email' => config('app.admin_email'),
             'password' => Hash::make($adminPassword),
             'type' => UserType::System,
             'notifications' => 0,

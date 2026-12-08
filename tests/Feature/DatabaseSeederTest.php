@@ -58,6 +58,7 @@ it('seeds only the configured admin account by default', function () {
         putenv('ADMIN_PASSWORD='.$password);
         $_ENV['ADMIN_PASSWORD'] = $password;
         $_SERVER['ADMIN_PASSWORD'] = $password;
+        config()->set('app.admin_email', 'zijpalm@almere.nl');
 
         $this->seed(DatabaseSeeder::class);
 
@@ -80,6 +81,49 @@ it('seeds only the configured admin account by default', function () {
 
         if ($hadServer) {
             $_SERVER['ADMIN_PASSWORD'] = $previousServer;
+        } else {
+            unset($_SERVER['ADMIN_PASSWORD']);
+        }
+    }
+});
+
+it('seeds the admin email configured for the environment', function () {
+    $previousPassword = getenv('ADMIN_PASSWORD');
+    $hadPasswordEnv = array_key_exists('ADMIN_PASSWORD', $_ENV);
+    $previousPasswordEnv = $_ENV['ADMIN_PASSWORD'] ?? null;
+    $hadPasswordServer = array_key_exists('ADMIN_PASSWORD', $_SERVER);
+    $previousPasswordServer = $_SERVER['ADMIN_PASSWORD'] ?? null;
+
+    try {
+        $email = 'jordy.staging@example.test';
+        $password = 'deployment-test-password';
+        putenv('ADMIN_PASSWORD='.$password);
+        $_ENV['ADMIN_PASSWORD'] = $password;
+        $_SERVER['ADMIN_PASSWORD'] = $password;
+        config()->set('app.admin_email', $email);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('users', [
+            'email' => $email,
+            'is_admin' => true,
+        ]);
+    } finally {
+        if ($previousPassword === false) {
+            putenv('ADMIN_PASSWORD');
+        } else {
+            putenv('ADMIN_PASSWORD='.$previousPassword);
+        }
+
+        if ($hadPasswordEnv) {
+            $_ENV['ADMIN_PASSWORD'] = $previousPasswordEnv;
+        } else {
+            unset($_ENV['ADMIN_PASSWORD']);
+        }
+
+        if ($hadPasswordServer) {
+            $_SERVER['ADMIN_PASSWORD'] = $previousPasswordServer;
         } else {
             unset($_SERVER['ADMIN_PASSWORD']);
         }
