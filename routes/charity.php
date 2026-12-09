@@ -7,6 +7,7 @@ use App\Http\Controllers\CharityExportController;
 use App\Http\Controllers\CharityMagicLoginController;
 use App\Http\Controllers\CharityMemberController;
 use App\Http\Controllers\CharityRequestController;
+use App\Http\Controllers\CharitySettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginController::class)->group(function () {
@@ -15,6 +16,12 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
     Route::get('magic-login', 'confirm')->middleware(['throttle:10,1,charity-preview:', 'signed'])->name('magic.verify');
     Route::post('magic-login', 'verify')->middleware(['throttle:10,1,charity-verify:', 'signed']);
     Route::post('logout', 'logout')->name('logout');
+
+    Route::middleware('charity.admin')->group(function () {
+        Route::get('instellingen', [CharitySettingsController::class, 'edit'])->name('settings');
+        Route::put('instellingen/deelnemerslink', [CharitySettingsController::class, 'update'])
+            ->name('settings.participant-link.update');
+    });
 
     Route::get('gelegenheden/bedragen', [CharityEventCostController::class, 'index'])
         ->middleware('charity.super')

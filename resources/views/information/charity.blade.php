@@ -9,7 +9,7 @@
         <x-zijpalm-div class="self-stretch gap-y-2.5 pb-3" :id="$participants->id" :name="$participants->name" :editables="['Tekst']" flex="flex flex-col items-center">
             <flux:icon.user-group class="size-16" />
             <p>{!! $participants->textHTML !!}</p>
-            <x-zijpalm-button href="https://82393.afasinsite.nl/hrm-a-z/lief-en-leed" target="blank" :label="$participants->title" margin="mt-auto" />
+            <x-zijpalm-button :href="$participantsLink" target="_blank" rel="noopener noreferrer" :label="$participants->title" margin="mt-auto" />
         </x-zijpalm-div>
         <x-zijpalm-div class="self-stretch gap-y-2.5 pb-3" :id="$contact->id" :name="$contact->name" :editables="['Tekst']" flex="flex flex-col items-center">
             <flux:icon.document-text class="size-16" />
