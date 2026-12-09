@@ -1,6 +1,6 @@
 <?php
-// This config file keeps the settings for this part of the app.
 
+// This config file keeps the settings for this part of the app.
 
 return [
 
@@ -16,6 +16,8 @@ return [
     */
 
     'name' => env('APP_NAME', 'Laravel'),
+
+    'admin_email' => env('ADMIN_EMAIL', 'zijpalm@almere.nl'),
 
     /*
     |--------------------------------------------------------------------------
