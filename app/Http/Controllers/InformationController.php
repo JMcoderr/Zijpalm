@@ -1,14 +1,14 @@
 <?php
-// This file is part of the app logic and has a short comment so it is easier to read.
 
+// This file is part of the app logic and has a short comment so it is easier to read.
 
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreJoinRequest;
 use App\Mail\BoardNewMembers;
 use App\Mail\NewMember;
-use App\Models\Content;
 use App\Models\CharitySetting;
+use App\Models\Content;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -109,14 +109,14 @@ class InformationController extends Controller
         $contribution = Product::where('name', 'Contributie')->first();
 
         // Stagiairs can have an end date, so we calculate months differently for them.
-        if(isset($request->endDate) && $request->type == UserType::Stagiair->value) {
+        if (isset($request->endDate) && $request->type == UserType::Stagiair->value) {
             // Parse the end date from the request to a Carbon date
             $endDate = Carbon::parse($request->endDate)->startOfDay();
 
             // Calculate the months until the end date
-            $months = (int)now()->diffInMonths($endDate);
+            $months = (int) now()->diffInMonths($endDate);
             // Round the months to the nearest integer
-//            $months = (int)round($months);
+            //            $months = (int)round($months);
         } else {
             $endDate = null;
             // Calculate the remaining months of the year
@@ -126,7 +126,7 @@ class InformationController extends Controller
         // Calculate the price for the amount of months
         $price = $months * $contribution->price;
         // Format the price to 2 decimal places
-        $price = (string)number_format($price, 2, '.');
+        $price = (string) number_format($price, 2, '.');
 
         // Create the user
         $user = User::create([
@@ -151,11 +151,11 @@ class InformationController extends Controller
                         [
                             'productId' => $contribution->id,
                             'quantity' => $months,
-                        ]
+                        ],
                     ],
                     // Voorbeeld contributie
                     // Contributie voornaam achternaam 2025
-                    'Contributie ' . $user->firstName . ' ' . $user->lastName . ' ' . now()->format('Y'),
+                    'Contributie '.$user->firstName.' '.$user->lastName.' '.now()->format('Y'),
                     $user,
                     // The user is a new member, because they just signed up
                     true
