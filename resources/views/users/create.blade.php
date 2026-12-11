@@ -22,12 +22,12 @@
             </x-input-group>
 
             <p class="text-sm text-zinc-700">
-                Na het aanmaken krijgt deze gebruiker automatisch een resetmail om zelf een wachtwoord te kiezen.
+                Na het aanmaken ontvangt de gebruiker een e-mail met een link om zelf een wachtwoord in te stellen.
             </p>
 
             @if ($errors->any())
-                <div class="text-red-500">
-                    <ul>
+                <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-left text-sm text-red-900" role="alert">
+                    <ul class="list-disc space-y-1 pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach

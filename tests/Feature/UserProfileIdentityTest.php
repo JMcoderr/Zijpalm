@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Password;
 
 uses(RefreshDatabase::class);
 
@@ -46,13 +47,38 @@ it('allows admins to update user name and email', function () {
             'lastName' => 'Name',
             'email' => 'changed@example.com',
         ])
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHas('success', 'Het gebruikersprofiel is bijgewerkt.');
 
     $user->refresh();
 
     expect($user->firstName)->toBe('Changed')
         ->and($user->lastName)->toBe('Name')
         ->and($user->email)->toBe('changed@example.com');
+});
+
+it('shows an error when the reset email fails after account creation', function () {
+    $admin = User::factory()->admin()->create();
+
+    Password::shouldReceive('sendResetLink')
+        ->once()
+        ->with(['email' => 'new-user@example.test'])
+        ->andReturn(Password::RESET_THROTTLED);
+
+    $response = $this->actingAs($admin)->post(route('user.store'), [
+        'firstName' => 'Nieuwe',
+        'lastName' => 'Gebruiker',
+        'email' => 'new-user@example.test',
+        'type' => \App\UserType::Gepensioneerde->value,
+    ]);
+
+    $user = User::query()->where('email', 'new-user@example.test')->firstOrFail();
+
+    $response
+        ->assertRedirect(route('user.edit', $user))
+        ->assertSessionHas('error', 'De gebruiker is aangemaakt, maar de resetmail is niet verstuurd. Verstuur deze opnieuw vanaf het gebruikersprofiel.');
+
+    $this->assertDatabaseHas('users', ['email' => 'new-user@example.test']);
 });
 
 it('allows admins to update a user membership start date', function () {

@@ -93,7 +93,7 @@ class UserController extends Controller
             'status' => $status,
         ]);
 
-        return redirect()->route('user.edit', $user)->with('success', 'Gebruiker is aangemaakt. Verstuur de resetmail handmatig via de knop Reset wachtwoord.');
+        return redirect()->route('user.edit', $user)->with('error', 'De gebruiker is aangemaakt, maar de resetmail is niet verstuurd. Verstuur deze opnieuw vanaf het gebruikersprofiel.');
     }
 
     /**
@@ -172,7 +172,7 @@ class UserController extends Controller
 
         $user->save();
 
-        return redirect()->back()->with(['success' => 'Gebruikersprofiel is succesvol geüpdatet']);
+        return redirect()->back()->with('success', 'Het gebruikersprofiel is bijgewerkt.');
     }
 
     /**
@@ -255,7 +255,7 @@ class UserController extends Controller
                 'target_user_id' => $user->id,
             ]);
 
-            return redirect()->back()->withErrors('Deze gebruiker heeft geen e-mailadres.');
+            return redirect()->back()->withErrors('Deze gebruiker heeft geen e-mailadres. Voeg eerst een e-mailadres toe.');
         }
 
         $status = Password::sendResetLink([
@@ -279,6 +279,6 @@ class UserController extends Controller
             'status' => $status,
         ]);
 
-        return redirect()->back()->withErrors(__('Het versturen van de resetmail is mislukt. Probeer het opnieuw.'));
+        return redirect()->back()->withErrors(__('De resetmail kon niet worden verstuurd. Probeer het opnieuw.'));
     }
 }

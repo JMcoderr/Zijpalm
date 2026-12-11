@@ -24,9 +24,9 @@
 <x-layouts.app :title="$page">
     <div {{$attributes->merge(['class' => implode(' ', $classes)])}}>
         @if (session('error'))
-            <p class="rounded-lg bg-red-100 p-3 text-red-900" role="alert">{{ session('error') }}</p>
+            <p class="mx-auto w-fit max-w-full rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium text-red-700 shadow-sm" role="alert">{{ session('error') }}</p>
         @elseif (session('success'))
-            <p class="rounded-lg bg-green-100 p-3 text-green-900" role="status">{{ session('success') }}</p>
+            <p class="mx-auto w-fit max-w-full rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium text-emerald-600 shadow-sm" role="status">{{ session('success') }}</p>
         @endif
         {{$slot}}
     </div>
