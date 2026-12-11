@@ -18,6 +18,7 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
     Route::post('logout', 'logout')->name('logout');
 
     Route::middleware('charity.admin')->group(function () {
+        Route::view('uitleg', 'charity.guide')->name('guide');
         Route::get('instellingen', [CharitySettingsController::class, 'edit'])->name('settings');
         Route::put('instellingen/deelnemerslink', [CharitySettingsController::class, 'update'])
             ->name('settings.participant-link.update');

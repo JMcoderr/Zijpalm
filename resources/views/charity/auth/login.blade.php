@@ -14,6 +14,9 @@
                     Nieuwe aanvraag
                 </flux:button>
                 @if ($isAdmin)
+                    <flux:button variant="filled" :href="route('charity.guide')" class="w-full">
+                        Stap-voor-stap uitleg
+                    </flux:button>
                     <flux:button variant="filled" :href="route('charity.requests.review')" class="w-full">
                         Aanvragen beoordelen
                     </flux:button>
