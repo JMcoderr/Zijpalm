@@ -27,7 +27,9 @@ class EnsureCharityAdmin
 
         // Check the current admin record so removed access stops immediately.
         if (! CharityAdminRecord::query()->where('employee', $email)->exists()) {
-            abort(403);
+            abort_if($request->expectsJson(), 403);
+
+            return response()->view('charity.auth.forbidden', [], 403);
         }
 
         return $next($request);

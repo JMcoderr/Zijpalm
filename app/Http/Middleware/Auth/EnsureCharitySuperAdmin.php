@@ -26,9 +26,10 @@ class EnsureCharitySuperAdmin
         }
 
         $admin = CharityAdminRecord::query()->where('employee', $email)->first();
-
         if ($admin === null || ! $admin->hasSuperAccess()) {
-            abort(403);
+            abort_if($request->expectsJson(), 403);
+
+            return response()->view('charity.auth.forbidden', [], 403);
         }
 
         return $next($request);

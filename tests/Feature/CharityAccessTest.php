@@ -57,7 +57,9 @@ it('redirects sessions that are missing, expired, malformed or outside the allow
 it('requires a current charity admin record for admin access', function () {
     $this->withSession(charitySessionFor())
         ->get('/_test/charity/admin')
-        ->assertForbidden();
+        ->assertForbidden()
+        ->assertSeeText('Geen toegang tot deze pagina')
+        ->assertSee(route('charity.login'));
 
     CharityAdmin::create(['employee' => 'employee@example.test']);
 
@@ -77,7 +79,9 @@ it('requires a superadmin grant for superadmin access', function () {
 
     $this->withSession(charitySessionFor())
         ->get('/_test/charity/super')
-        ->assertForbidden();
+        ->assertForbidden()
+        ->assertSeeText('Geen toegang tot deze pagina')
+        ->assertSee(route('charity.login'));
 
     CharityAdmin::query()
         ->where('employee', 'employee@example.test')
@@ -86,6 +90,15 @@ it('requires a superadmin grant for superadmin access', function () {
     $this->withSession(charitySessionFor())
         ->get('/_test/charity/super')
         ->assertNoContent();
+});
+
+it('keeps forbidden JSON responses and redirects signed-out visitors to login', function () {
+    $this->get(route('charity.guide'))->assertRedirect(route('charity.login'));
+
+    $this->withSession(charitySessionFor())
+        ->getJson(route('charity.guide'))
+        ->assertForbidden()
+        ->assertJsonStructure(['message']);
 });
 
 it('clears temporary payment details when the charity session is no longer valid', function () {
