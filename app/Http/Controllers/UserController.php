@@ -53,6 +53,13 @@ class UserController extends Controller
             'phone' => ['nullable', 'string', 'regex:/^\d{8}$/'],
             'type' => ['required', 'in:' . implode(',', array_filter(UserType::toArray(), fn ($type) => $type !== UserType::System->value))],
             'membership_start_date' => ['nullable', 'date'],
+            'membership_end_date' => [
+                'exclude_unless:type,'.UserType::Stagiair->value,
+                'nullable',
+                'date_format:Y-m-d',
+                'after:today',
+                ...($request->filled('membership_start_date') ? ['after:membership_start_date'] : []),
+            ],
             'is_admin' => ['sometimes', 'boolean'],
         ], [
             'firstName.required' => 'Vul een voornaam in',
@@ -63,6 +70,8 @@ class UserController extends Controller
             'phone.regex' => 'Het telefoonnummer moet uit precies 8 cijfers bestaan',
             'type.required' => 'Kies een gebruikerstype',
             'type.in' => 'Het geselecteerde type is ongeldig',
+            'membership_end_date.date_format' => 'Vul een geldige einddatum in',
+            'membership_end_date.after' => 'De einddatum moet na vandaag en na de ingangsdatum liggen',
         ]);
 
         $user = User::create([
@@ -72,6 +81,7 @@ class UserController extends Controller
             'phone' => $data['phone'] ?? null,
             'type' => UserType::from($data['type']),
             'membership_start_date' => $data['membership_start_date'] ?? null,
+            'deleted_at' => $data['membership_end_date'] ?? null,
             'password' => Str::random(40),
         ]);
 

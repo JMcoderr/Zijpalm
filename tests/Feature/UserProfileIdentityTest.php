@@ -1,8 +1,13 @@
 <?php
 
+use App\Livewire\Auth\ResetPassword;
 use App\Models\User;
+use App\Notifications\CustomResetPassword;
+use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -69,7 +74,8 @@ it('shows an error when the reset email fails after account creation', function 
         'firstName' => 'Nieuwe',
         'lastName' => 'Gebruiker',
         'email' => 'new-user@example.test',
-        'type' => \App\UserType::Gepensioneerde->value,
+        'type' => UserType::Gepensioneerde->value,
+        'membership_end_date' => now()->addMonth()->toDateString(),
     ]);
 
     $user = User::query()->where('email', 'new-user@example.test')->firstOrFail();
@@ -78,7 +84,45 @@ it('shows an error when the reset email fails after account creation', function 
         ->assertRedirect(route('user.edit', $user))
         ->assertSessionHas('error', 'De gebruiker is aangemaakt, maar de resetmail is niet verstuurd. Verstuur deze opnieuw vanaf het gebruikersprofiel.');
 
-    $this->assertDatabaseHas('users', ['email' => 'new-user@example.test']);
+    $this->assertDatabaseHas('users', ['email' => 'new-user@example.test', 'deleted_at' => null]);
+});
+
+it('lets admins set an intern end date without blocking password setup before that date', function () {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+    $endsAt = now()->addMonth()->startOfDay();
+    $details = [
+        'firstName' => 'Nieuwe',
+        'lastName' => 'Stagiair',
+        'email' => 'intern@example.test',
+        'type' => UserType::Stagiair->value,
+        'membership_start_date' => now()->toDateString(),
+    ];
+
+    $this->actingAs($admin)->get(route('user.create'))->assertSee('membership_end_date');
+
+    $this->post(route('user.store'), $details + ['membership_end_date' => now()->toDateString()])
+        ->assertSessionHasErrors('membership_end_date');
+
+    $this->post(route('user.store'), $details + ['membership_end_date' => $endsAt->toDateString()])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', 'Gebruiker is aangemaakt en de resetmail is verstuurd.');
+
+    $intern = User::query()->where('email', $details['email'])->sole();
+    expect($intern->deleted_at->eq($endsAt))->toBeTrue();
+    $resetLink = Notification::sent($intern, CustomResetPassword::class)->sole();
+
+    Livewire::test(ResetPassword::class, ['token' => $resetLink->token])
+        ->set('email', $intern->email)
+        ->set('password', 'Intern-test-password-2026')
+        ->set('password_confirmation', 'Intern-test-password-2026')
+        ->call('resetPassword')
+        ->assertHasNoErrors()
+        ->assertSet('resetSuccess', true);
+
+    $this->travelTo($endsAt);
+    expect(User::find($intern->id))->toBeNull();
+    expect(User::withTrashed()->find($intern->id))->not->toBeNull();
 });
 
 it('allows admins to update a user membership start date', function () {

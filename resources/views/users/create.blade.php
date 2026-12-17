@@ -18,6 +18,7 @@
 
             <x-input-group id="admin" title="Account" padding="p-0" grid="grid grid-cols-1 sm:grid-cols-2" height="h-min">
                 <x-input-field type="select" id="type" label="Gebruikerstype" :options="array_filter(UserType::toArray(), fn($type) => $type !== 'system')" optionOnly :selected="old('type', UserType::Gepensioneerde->value)" width="w-full" required />
+                <x-input-field type="date" label="Einddatum lidmaatschap (optioneel, alleen voor stagiairs)" id="membership_end_date" value="{{ old('membership_end_date') }}" />
                 <x-input-field type="checkbox" id="is_admin" value="1" label="Beheerder" width="w-max" :checked="old('is_admin')" />
             </x-input-group>
 

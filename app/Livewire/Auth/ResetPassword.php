@@ -59,7 +59,7 @@ class ResetPassword extends Component
             ->whereRaw('LOWER(email) = ?', [$this->email])
             ->first();
         $deleted_at = null;
-        if ($user && $user->trashed()) {
+        if ($user?->deleted_at?->lte(now())) {
             $deleted_at = $user->deleted_at;
             $user->restore();
         }

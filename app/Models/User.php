@@ -7,11 +7,14 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\CustomResetPassword;
 use App\UserNotifications;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -21,6 +24,17 @@ class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
+
+    public static function bootSoftDeletes(): void
+    {
+        static::addGlobalScope(new class extends SoftDeletingScope
+        {
+            public function apply(Builder $builder, Model $model): void
+            {
+                $builder->notSoftDeleted();
+            }
+        });
+    }
 
     // These are the fields that can be filled when creating or updating a user
     /**
@@ -218,9 +232,11 @@ class User extends Authenticatable
     public function scopeNotSoftDeleted($query)
     {
         // Keep users that are still active or deleted in the future.
-        return $query->where(function ($q) {
-            $q->whereNull('deleted_at')
-              ->orWhere('deleted_at', '>', now());
+        $column = $this->getQualifiedDeletedAtColumn();
+
+        return $query->where(function ($q) use ($column) {
+            $q->whereNull($column)
+              ->orWhere($column, '>', now());
         });
     }
 
