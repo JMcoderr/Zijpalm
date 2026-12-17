@@ -24,6 +24,7 @@ use App\Models\Product;
 use App\Models\Report;
 use App\Models\User;
 use App\PaymentStatus;
+use App\UserNotifications;
 use App\UserType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -195,6 +196,13 @@ class AdminController extends Controller
             'Employee number',
             'Contribution',
             'Is admin',
+            'Extra email 1',
+            'Extra email 2',
+            'Newsletter',
+            'Activity reminder',
+            'Recurring activity reminder',
+            'Activity signup',
+            'Reports email (historical)',
         ];
 
         $sheet->fromArray($headers, null, 'A1');
@@ -213,15 +221,24 @@ class AdminController extends Controller
                 $user->employee_number,
                 number_format((float) $user->contribution, 2, '.', ''),
                 $user->is_admin ? 'yes' : 'no',
+                null,
+                null,
+                $user->wantsNotification(UserNotifications::NEWSLETTER) ? 'yes' : 'no',
+                $user->wantsNotification(UserNotifications::ACTIVITY_REMINDER) ? 'yes' : 'no',
+                $user->wantsNotification(UserNotifications::RECURRING_ACTIVITY_REMINDER) ? 'yes' : 'no',
+                $user->wantsNotification(UserNotifications::ACTIVITY_SIGNUP) ? 'yes' : 'no',
+                $user->wantsNotification(UserNotifications::REPORTS) ? 'yes' : 'no',
             ], null, 'A' . $row);
 
             // Force text to preserve the leading 0 in Excel.
             $sheet->setCellValueExplicit('D' . $row, $phone, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('J' . $row, $user->emailSecondary ?? '', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('K' . $row, $user->emailTertiary ?? '', DataType::TYPE_STRING);
 
             $row++;
         }
 
-        foreach (range('A', 'I') as $column) {
+        foreach (range('A', 'P') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
