@@ -12,20 +12,56 @@ use Mollie\Laravel\Facades\Mollie;
 
 uses(RefreshDatabase::class);
 
-it('queues the specified invoice only for active retired members', function () {
+it('previews invoices without sending and queues the reviewed amount for each active retired member', function () {
     Queue::fake();
     $admin = User::factory()->admin()->create(['type' => UserType::Medewerker]);
     $retired = User::factory()->create(['type' => UserType::Gepensioneerde]);
-    User::factory()->create(['type' => UserType::Gepensioneerde])->delete();
+    $otherRetired = User::factory()->create(['type' => UserType::Gepensioneerde]);
+    $departed = User::factory()->create(['type' => UserType::Gepensioneerde]);
+    $departed->delete();
 
-    $this->actingAs($admin)->post(route('admin.users.sendAnnualInvoices'), [
+    $preview = route('admin.users.previewAnnualInvoices', ['year' => 2027, 'amount' => '42.50']);
+    $this->actingAs($admin)->get($preview)
+        ->assertOk()
+        ->assertSee($retired->email)
+        ->assertSee('name="amounts['.$retired->id.']"', false)
+        ->assertSee('value="42.50"', false)
+        ->assertDontSee('name="amounts['.$departed->id.']"', false)
+        ->assertDontSee('name="amounts['.$admin->id.']"', false);
+    Queue::assertNothingPushed();
+
+    $this->post(route('admin.users.sendAnnualInvoices'), [
         'year' => 2027,
-        'amount' => '42.50',
+        'amounts' => [$retired->id => '42.50', $otherRetired->id => '52.75'],
     ])->assertRedirect(route('admin.users'))->assertSessionHasNoErrors();
 
-    Queue::assertPushed(SendAnnualInvoice::class, 1);
+    Queue::assertPushed(SendAnnualInvoice::class, 2);
     Queue::assertPushed(SendAnnualInvoice::class, fn (SendAnnualInvoice $invoice) => $invoice->userId === $retired->id
         && $invoice->year === 2027 && $invoice->amount === 42.50);
+    Queue::assertPushed(SendAnnualInvoice::class, fn (SendAnnualInvoice $invoice) => $invoice->userId === $otherRetired->id
+        && $invoice->year === 2027 && $invoice->amount === 52.75);
+});
+
+it('does not queue any invoices when the amount is invalid or the recipient list has changed', function () {
+    Queue::fake();
+    $admin = User::factory()->admin()->create(['type' => UserType::Medewerker]);
+    $retired = User::factory()->create(['type' => UserType::Gepensioneerde]);
+    $preview = route('admin.users.previewAnnualInvoices', ['year' => 2027, 'amount' => '42.50']);
+    $send = route('admin.users.sendAnnualInvoices');
+
+    $this->actingAs($admin)->from($preview)->post($send, [
+        'year' => 2027,
+        'amounts' => [$retired->id => '42.555'],
+    ])->assertRedirect($preview)->assertSessionHasErrors(['amounts.'.$retired->id], null, 'annualInvoice');
+
+    User::factory()->create(['type' => UserType::Gepensioneerde]);
+
+    $this->from($preview)->post($send, [
+        'year' => 2027,
+        'amounts' => [$retired->id => '42.50'],
+    ])->assertRedirect($preview)->assertSessionHasErrors(['amounts'], null, 'annualInvoice');
+
+    Queue::assertNothingPushed();
 });
 
 it('sends the Mollie payment link with the annual invoice', function () {

@@ -146,30 +146,58 @@ class AdminController extends Controller
         return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'deletedUsers', 'search'));
     }
 
-    public function sendAnnualInvoices(Request $request)
+    public function previewAnnualInvoices(Request $request)
     {
         $data = $request->validateWithBag('annualInvoice', [
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
         ]);
 
-        $amount = (float) $data['amount'];
-        $year = (int) $data['year'];
+        return view('admin.annual-invoices', [
+            'amount' => $data['amount'],
+            'year' => $data['year'],
+            'users' => $this->annualInvoiceRecipients()->orderBy('firstName')->get(),
+        ]);
+    }
 
-        $users = User::notSoftDeleted()
-            ->where('type', UserType::Gepensioneerde)
-            ->orderBy('firstName')
-            ->get();
+    public function sendAnnualInvoices(Request $request)
+    {
+        $data = $request->validateWithBag('annualInvoice', [
+            'amounts' => ['required', 'array'],
+            'amounts.*' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+        ], [
+            'amounts.*.required' => 'Vul een bedrag in.',
+            'amounts.*.numeric' => 'Vul een geldig bedrag in.',
+            'amounts.*.min' => 'Het bedrag moet minimaal € 0,01 zijn.',
+            'amounts.*.decimal' => 'Gebruik maximaal twee decimalen.',
+        ]);
 
+        $users = $this->annualInvoiceRecipients()->get();
         if ($users->isEmpty()) {
-            return redirect()->route('admin.users')->with('error', 'Er zijn geen actieve gepensioneerden om te factureren.');
+            return redirect()->route('admin.users')->with('error', 'Er zijn geen actieve gepensioneerden met een e-mailadres om te factureren.');
+        }
+
+        $amounts = $data['amounts'];
+        if (count($amounts) !== $users->count() || array_diff($users->modelKeys(), array_keys($amounts))) {
+            throw ValidationException::withMessages([
+                'amounts' => 'De lijst met ontvangers is gewijzigd. Controleer het overzicht opnieuw voordat je verstuurt.',
+            ])->errorBag('annualInvoice');
         }
 
         foreach ($users as $user) {
-            SendAnnualInvoice::dispatch($user->id, $amount, $year);
+            SendAnnualInvoice::dispatch($user->id, (float) $amounts[$user->id], (int) $data['year']);
         }
 
         return redirect()->route('admin.users')->with('success', "{$users->count()} jaarfacturen voor gepensioneerden in wachtrij geplaatst. Verwerking gebeurt op de achtergrond.");
+    }
+
+    private function annualInvoiceRecipients(): Builder
+    {
+        return User::notSoftDeleted()
+            ->where('type', UserType::Gepensioneerde)
+            ->whereNotNull('email')
+            ->where('email', '!=', '');
     }
 
     public function exportUsers()

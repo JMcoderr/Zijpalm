@@ -67,11 +67,14 @@
                 <x-zijpalm-button class="ml-2" :href="route('admin.users.exportDeleted')" type="redirect" variant="default" label="Exporteer oud leden" />
 
                 <x-zijpalm-modal text="Jaarlijkse facturen" modal="annualInvoice">
-                    <form id="annual-invoice-form" method="POST" action="{{ route('admin.users.sendAnnualInvoices') }}" class="flex flex-col gap-3">
-                        @csrf
-                        <x-input-field type="number" id="amount" name="amount" label="Bedrag per factuur (€)" min="0.01" step="0.01" value="24" required />
+                    <form id="annual-invoice-form" method="GET" action="{{ route('admin.users.previewAnnualInvoices') }}" class="flex flex-col gap-3">
+                        @foreach ($errors->annualInvoice->all() as $error)
+                            <p class="text-sm text-red-700" role="alert">{{ $error }}</p>
+                        @endforeach
+                        <label for="amount" class="text-sm font-semibold">Standaardbedrag per factuur (&euro;)</label>
+                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" value="{{ old('amount', '24') }}" class="rounded-md border border-zinc-300 px-3 py-2" required>
                         <x-input-field type="number" id="year" name="year" label="Factuurjaar" min="2000" max="2100" value="{{ now()->year }}" required />
-                        <x-zijpalm-button type="submit" form="annual-invoice-form" label="Verstuur facturen" variant="obvious" center="horizontal"/>
+                        <x-zijpalm-button type="submit" form="annual-invoice-form" label="Bekijk facturen" variant="obvious" center="horizontal"/>
                     </form>
                 </x-zijpalm-modal>
                 <x-zijpalm-button class="ml-2" type="action" variant="default" label="Jaarfacturen" x-on:click="annualInvoice = true" />
