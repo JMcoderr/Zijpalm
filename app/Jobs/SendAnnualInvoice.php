@@ -22,11 +22,17 @@ class SendAnnualInvoice implements ShouldQueue
     public int $tries = 2;
     public int $timeout = 120;
 
+    /** @var list<array{title: string, amount: float}> */
+    public array $activityItems = [];
+
+    /** @param list<array{title: string, amount: float}> $activityItems */
     public function __construct(
         public int $userId,
         public float $amount,
         public int $year,
+        array $activityItems = [],
     ) {
+        $this->activityItems = $activityItems;
     }
 
     public function handle(): void
@@ -50,10 +56,20 @@ class SendAnnualInvoice implements ShouldQueue
             throw new \RuntimeException('Mollie did not return a checkout URL for the annual invoice.');
         }
 
+        $amountText = 'Bedrag: '.formatPrice($this->amount)."\n\n";
+        if ($this->activityItems !== []) {
+            $baseAmount = $this->amount - array_sum(array_column($this->activityItems, 'amount'));
+            $amountText = 'Contributie: '.formatPrice($baseAmount)."\n";
+            foreach ($this->activityItems as $item) {
+                $amountText .= $item['title'].': '.formatPrice($item['amount'])."\n";
+            }
+            $amountText .= 'Totaal: '.formatPrice($this->amount)."\n\n";
+        }
+
         Mail::raw(
             "Beste {$user->name},\n\n" .
             "Hierbij ontvang je de jaarlijkse factuur voor {$this->year}.\n" .
-            "Bedrag: " . formatPrice($this->amount) . "\n\n" .
+            $amountText .
             "Betaal via deze link:\n{$paymentLink}\n\n" .
             "Met vriendelijke groet,\nHet Bestuur",
             function ($message) use ($user) {
