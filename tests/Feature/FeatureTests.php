@@ -5,6 +5,7 @@ use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -16,16 +17,30 @@ beforeEach(function () {
     );
 });
 
-// Feature: Home page loads and shows banner
-it('loads the homepage and shows banner', function () {
+it('renders all homepage content without querying each section separately', function () {
     // create required content entries used by the homepage
     \App\Models\Content::create(['type' => 'text', 'name' => 'homepage-banner', 'title' => 'Banner Title', 'text' => 'Welcome']);
     \App\Models\Content::create(['type' => 'text', 'name' => 'homepage-info', 'title' => 'Info Title', 'text' => 'Info']);
     \App\Models\Content::create(['type' => 'text', 'name' => 'homepage-activity-idea', 'title' => 'Idea Title', 'text' => 'Idea']);
 
-    $this->get('/')
-        ->assertStatus(200)
-        ->assertSee('Banner Title');
+    $connection = DB::connection();
+    $connection->enableQueryLog();
+
+    try {
+        $this->get('/')
+            ->assertOk()
+            ->assertSeeText('Banner Title')
+            ->assertSeeText('Info Title')
+            ->assertSeeText('Idea Title');
+
+        $contentQueries = collect($connection->getQueryLog())
+            ->filter(fn (array $query) => preg_match('/\bfrom\s+[`"]?contents\b/i', $query['query']));
+
+        expect($contentQueries->count())->toBeLessThanOrEqual(2);
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
 });
 
 // Feature: Activities index loads and lists activities

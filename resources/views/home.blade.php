@@ -1,11 +1,14 @@
 {{-- This view file shows part of the interface and is kept simple so it is easy to follow. --}}
 @php
-    // Get the homepage banner
-    $banner = \App\Models\Content::where('name', 'homepage-banner')->first();
-    // Get the homepage info
-    $info = \App\Models\Content::where('name', 'homepage-info')->first();
-    // Get the homepage activity idea
-    $idea = \App\Models\Content::where('name', 'homepage-activity-idea')->first();
+    $sections = \App\Models\Content::whereIn('name', [
+        'homepage-banner',
+        'homepage-info',
+        'homepage-activity-idea',
+    ])->get()->keyBy('name');
+
+    $banner = $sections->get('homepage-banner');
+    $info = $sections->get('homepage-info');
+    $idea = $sections->get('homepage-activity-idea');
 @endphp
 
 <x-page-wrapper page="Home">
