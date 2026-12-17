@@ -45,7 +45,10 @@ class SendAnnualInvoice implements ShouldQueue
             now()->addMonth()
         );
 
-        $paymentLink = Mollie::api()->paymentLinks->get($payment->mollieId)->_links->checkout->href;
+        $paymentLink = Mollie::api()->paymentLinks->get($payment->mollieId)->getCheckoutUrl();
+        if (! $paymentLink) {
+            throw new \RuntimeException('Mollie did not return a checkout URL for the annual invoice.');
+        }
 
         Mail::raw(
             "Beste {$user->name},\n\n" .
