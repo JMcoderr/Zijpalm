@@ -33,7 +33,6 @@
                     <x-input-field type="checkbox" id="notifications[{{UserNotifications::ACTIVITY_REMINDER->name}}]" :checked="$user->wantsNotification(UserNotifications::ACTIVITY_REMINDER)" label="Herinnering activiteit" :disabled="!(auth()->user()->is($user) || auth()->user()->isAdmin())" />
                     <x-input-field type="checkbox" id="notifications[{{UserNotifications::RECURRING_ACTIVITY_REMINDER->name}}]" :checked="$user->wantsNotification(UserNotifications::RECURRING_ACTIVITY_REMINDER)" label="Herinnering terugkerende activiteit" :disabled="!(auth()->user()->is($user) || auth()->user()->isAdmin())" />
                     <x-input-field type="checkbox" id="notifications[{{UserNotifications::ACTIVITY_SIGNUP->name}}]" :checked="$user->wantsNotification(UserNotifications::ACTIVITY_SIGNUP)" label="Inschrijving activiteit" :disabled="!(auth()->user()->is($user) || auth()->user()->isAdmin())" />
-                    <x-input-field type="checkbox" id="notifications[{{UserNotifications::REPORTS->name}}]" :checked="$user->wantsNotification(UserNotifications::REPORTS)" label="Verslagen" :disabled="!(auth()->user()->is($user) || auth()->user()->isAdmin())" />
                 </x-input-group>
 
                 @if (auth()->user()->isAdmin())

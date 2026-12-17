@@ -134,13 +134,13 @@ class UserController extends Controller
 
         // Users can update their own notifications, admins can do this for other users too.
         if ($currentUser->is($user) || $currentUser->isAdmin()) {
-            // Reset the notifications
-            $user->notifications = 0;
+            // Preserve the saved reports preference now that it is no longer editable.
+            $user->notifications &= UserNotifications::REPORTS->value;
 
             $submittedNotifications = $request->input('notifications', []);
 
             foreach (UserNotifications::cases() as $case) {
-                if (array_key_exists($case->name, $submittedNotifications)) {
+                if ($case !== UserNotifications::REPORTS && array_key_exists($case->name, $submittedNotifications)) {
                     $user->setNotification($case);
                 }
             }

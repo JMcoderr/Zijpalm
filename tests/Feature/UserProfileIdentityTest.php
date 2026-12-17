@@ -4,12 +4,37 @@ use App\Livewire\Auth\ResetPassword;
 use App\Models\User;
 use App\Notifications\CustomResetPassword;
 use App\UserType;
+use App\UserNotifications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
+
+it('keeps the reports email preference hidden and unchanged when saving a profile', function (bool $reportsEnabled) {
+    $user = User::factory()->create();
+    $user->notifications = $reportsEnabled ? UserNotifications::REPORTS->value : 0;
+    $user->save();
+
+    $this->actingAs($user)->get(route('user.edit', $user))
+        ->assertOk()
+        ->assertSee('notifications[NEWSLETTER]')
+        ->assertDontSee('notifications[REPORTS]');
+
+    $notifications = ['NEWSLETTER' => 'on'];
+    if (! $reportsEnabled) {
+        $notifications['REPORTS'] = 'on';
+    }
+
+    $this->put(route('user.update', $user), ['notifications' => $notifications])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $user->refresh();
+    expect($user->wantsNotification(UserNotifications::NEWSLETTER))->toBeTrue()
+        ->and($user->wantsNotification(UserNotifications::REPORTS))->toBe($reportsEnabled);
+})->with([true, false]);
 
 it('prevents regular users from updating their own name and email', function () {
     $user = User::factory()->create([
