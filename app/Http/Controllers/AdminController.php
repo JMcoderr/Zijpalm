@@ -157,6 +157,7 @@ class AdminController extends Controller
             'amount' => $data['amount'],
             'year' => $data['year'],
             'users' => $this->annualInvoiceRecipients()->orderBy('firstName')->get(),
+            'weeklyActivities' => Activity::query()->where('type', ActivityType::Weekly)->orderBy('title')->get(['id', 'title']),
         ]);
     }
 
@@ -165,12 +166,21 @@ class AdminController extends Controller
         $data = $request->validateWithBag('annualInvoice', [
             'amounts' => ['required', 'array'],
             'amounts.*' => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'activity_rates' => ['sometimes', 'array'],
+            'activity_rates.*' => ['nullable', 'numeric', 'min:0.01', 'decimal:0,2'],
+            'activities' => ['sometimes', 'array'],
+            'activities.*' => ['array'],
+            'activities.*.*' => ['required', 'integer', 'min:1'],
+            'form_complete' => ['accepted'],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
         ], [
             'amounts.*.required' => 'Vul een bedrag in.',
             'amounts.*.numeric' => 'Vul een geldig bedrag in.',
             'amounts.*.min' => 'Het bedrag moet minimaal € 0,01 zijn.',
             'amounts.*.decimal' => 'Gebruik maximaal twee decimalen.',
+            'activity_rates.*' => 'Vul een jaartarief van minimaal € 0,01 met maximaal twee decimalen in.',
+            'activities.*.*' => 'Kies een geldige wekelijkse activiteit.',
+            'form_complete.accepted' => 'Het formulier is niet volledig ontvangen. Controleer het overzicht opnieuw voordat je verstuurt.',
         ]);
 
         $users = $this->annualInvoiceRecipients()->get();
@@ -185,8 +195,35 @@ class AdminController extends Controller
             ])->errorBag('annualInvoice');
         }
 
+        $selections = $data['activities'] ?? [];
+        if (array_diff(array_keys($selections), $users->modelKeys())) {
+            throw ValidationException::withMessages([
+                'activities' => 'De selectie bevat een ontvanger die niet meer in het overzicht staat.',
+            ])->errorBag('annualInvoice');
+        }
+
+        $rates = $data['activity_rates'] ?? [];
+        $activityIds = collect($selections)->flatten()->unique()->values();
+        $activities = $activityIds->isEmpty() ? collect() : Activity::query()
+            ->where('type', ActivityType::Weekly)->whereKey($activityIds->all())->pluck('title', 'id');
+
+        foreach ($activityIds as $id) {
+            if (! isset($activities[$id], $rates[$id])) {
+                throw ValidationException::withMessages([
+                    'activities' => 'Controleer of alle gekozen activiteiten nog wekelijks zijn en een jaartarief hebben.',
+                ])->errorBag('annualInvoice');
+            }
+        }
+
         foreach ($users as $user) {
-            SendAnnualInvoice::dispatch($user->id, (float) $amounts[$user->id], (int) $data['year']);
+            $baseAmount = (float) $amounts[$user->id];
+            $items = [];
+            foreach (array_unique($selections[$user->id] ?? []) as $id) {
+                $items[] = ['title' => $activities[$id], 'amount' => (float) $rates[$id]];
+            }
+
+            $total = round($baseAmount + array_sum(array_column($items, 'amount')), 2);
+            SendAnnualInvoice::dispatch($user->id, $total, (int) $data['year'], $items);
         }
 
         return redirect()->route('admin.users')->with('success', "{$users->count()} jaarfacturen voor gepensioneerden in wachtrij geplaatst. Verwerking gebeurt op de achtergrond.");

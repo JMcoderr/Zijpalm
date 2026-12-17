@@ -1,6 +1,8 @@
 <?php
 
+use App\ActivityType;
 use App\Jobs\SendAnnualInvoice;
+use App\Models\Activity;
 use App\Models\User;
 use App\UserType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +21,8 @@ it('previews invoices without sending and queues the reviewed amount for each ac
     $otherRetired = User::factory()->create(['type' => UserType::Gepensioneerde]);
     $departed = User::factory()->create(['type' => UserType::Gepensioneerde]);
     $departed->delete();
+    $weekly = Activity::factory()->create(['type' => ActivityType::Weekly, 'title' => 'Wekelijks zwemmen']);
+    $oneDay = Activity::factory()->create(['type' => ActivityType::OneDay, 'title' => 'Losse excursie']);
 
     $preview = route('admin.users.previewAnnualInvoices', ['year' => 2027, 'amount' => '42.50']);
     $this->actingAs($admin)->get($preview)
@@ -26,6 +30,9 @@ it('previews invoices without sending and queues the reviewed amount for each ac
         ->assertSee($retired->email)
         ->assertSee('name="amounts['.$retired->id.']"', false)
         ->assertSee('value="42.50"', false)
+        ->assertSeeText($weekly->title)
+        ->assertDontSeeText($oneDay->title)
+        ->assertSee('name="activities['.$retired->id.'][]"', false)
         ->assertDontSee('name="amounts['.$departed->id.']"', false)
         ->assertDontSee('name="amounts['.$admin->id.']"', false);
     Queue::assertNothingPushed();
@@ -33,13 +40,39 @@ it('previews invoices without sending and queues the reviewed amount for each ac
     $this->post(route('admin.users.sendAnnualInvoices'), [
         'year' => 2027,
         'amounts' => [$retired->id => '42.50', $otherRetired->id => '52.75'],
+        'activity_rates' => [$weekly->id => '12.30'],
+        'activities' => [$retired->id => [$weekly->id, $weekly->id]],
+        'form_complete' => '1',
     ])->assertRedirect(route('admin.users'))->assertSessionHasNoErrors();
 
     Queue::assertPushed(SendAnnualInvoice::class, 2);
     Queue::assertPushed(SendAnnualInvoice::class, fn (SendAnnualInvoice $invoice) => $invoice->userId === $retired->id
-        && $invoice->year === 2027 && $invoice->amount === 42.50);
+        && $invoice->year === 2027 && $invoice->amount === 54.80
+        && $invoice->activityItems === [['title' => $weekly->title, 'amount' => 12.30]]);
     Queue::assertPushed(SendAnnualInvoice::class, fn (SendAnnualInvoice $invoice) => $invoice->userId === $otherRetired->id
-        && $invoice->year === 2027 && $invoice->amount === 52.75);
+        && $invoice->year === 2027 && $invoice->amount === 52.75 && $invoice->activityItems === []);
+});
+
+it('rejects selected activities without a tariff or no longer offered weekly without queuing invoices', function () {
+    Queue::fake();
+    $admin = User::factory()->admin()->create(['type' => UserType::Medewerker]);
+    $retired = User::factory()->create(['type' => UserType::Gepensioneerde]);
+    $activity = Activity::factory()->create(['type' => ActivityType::Weekly]);
+    $send = route('admin.users.sendAnnualInvoices');
+    $batch = [
+        'year' => 2027,
+        'amounts' => [$retired->id => '42.50'],
+        'activities' => [$retired->id => [$activity->id]],
+    ];
+
+    $this->actingAs($admin)->post($send, $batch)->assertSessionHasErrors(['form_complete'], null, 'annualInvoice');
+    $batch['form_complete'] = '1';
+    $this->post($send, $batch)->assertSessionHasErrors(['activities'], null, 'annualInvoice');
+    $activity->update(['type' => ActivityType::Archived]);
+    $this->post($send, $batch + ['activity_rates' => [$activity->id => '12.30']])
+        ->assertSessionHasErrors(['activities'], null, 'annualInvoice');
+
+    Queue::assertNothingPushed();
 });
 
 it('does not queue any invoices when the amount is invalid or the recipient list has changed', function () {
@@ -52,6 +85,7 @@ it('does not queue any invoices when the amount is invalid or the recipient list
     $this->actingAs($admin)->from($preview)->post($send, [
         'year' => 2027,
         'amounts' => [$retired->id => '42.555'],
+        'form_complete' => '1',
     ])->assertRedirect($preview)->assertSessionHasErrors(['amounts.'.$retired->id], null, 'annualInvoice');
 
     User::factory()->create(['type' => UserType::Gepensioneerde]);
@@ -59,6 +93,7 @@ it('does not queue any invoices when the amount is invalid or the recipient list
     $this->from($preview)->post($send, [
         'year' => 2027,
         'amounts' => [$retired->id => '42.50'],
+        'form_complete' => '1',
     ])->assertRedirect($preview)->assertSessionHasErrors(['amounts'], null, 'annualInvoice');
 
     Queue::assertNothingPushed();
@@ -82,9 +117,17 @@ it('sends the Mollie payment link with the annual invoice', function () {
     $client->paymentLinks = $paymentLinks;
     Mollie::shouldReceive('api')->twice()->andReturn($client);
 
-    (new SendAnnualInvoice($retired->id, 42.50, 2027))->handle();
+    (new SendAnnualInvoice($retired->id, 42.50, 2027, [
+        ['title' => 'Wekelijks zwemmen', 'amount' => 12.30],
+    ]))->handle();
 
     $message = Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
     expect($message->getTo()[0]->getAddress())->toBe($retired->email)
-        ->and($message->getTextBody())->toContain('2027', 'https://payments.example.test/annual-invoice');
+        ->and($message->getTextBody())->toContain(
+            '2027',
+            'Contributie: '.formatPrice(30.20),
+            'Wekelijks zwemmen: '.formatPrice(12.30),
+            'Totaal: '.formatPrice(42.50),
+            'https://payments.example.test/annual-invoice',
+        );
 });
