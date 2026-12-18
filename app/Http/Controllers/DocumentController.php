@@ -8,26 +8,29 @@ use App\Models\Document;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Throwable;
 
 class DocumentController extends Controller
 {
     public function index(Request $request)
     {
-        $documents = Document::with('uploader')->orderBy('original_name')->get();
-        $folderPaths = collect();
+        $documentPaths = Document::query()->pluck('folder_path');
+        $folderCounts = [];
 
-        foreach ($documents as $document) {
+        foreach ($documentPaths->countBy() as $folderPath => $count) {
             $path = '';
 
-            foreach (array_filter(explode('/', (string) $document->folder_path)) as $segment) {
+            foreach (explode('/', (string) $folderPath) as $segment) {
+                if ($segment === '') {
+                    continue;
+                }
+
                 $path = $path === '' ? $segment : $path . '/' . $segment;
-                $folderPaths->push($path);
+                $folderCounts[$path] = ($folderCounts[$path] ?? 0) + $count;
             }
         }
 
-        $folderPaths = $folderPaths->unique()->values();
+        $folderPaths = collect(array_keys($folderCounts))->map(fn ($path) => (string) $path);
         $folderOptions = $folderPaths
             ->sort()
             ->map(fn ($path) => ['path' => $path, 'label' => str_replace('/', ' / ', $path)])
@@ -35,29 +38,22 @@ class DocumentController extends Controller
         $requestedFolder = $request->query('folder', '');
         abort_unless(is_string($requestedFolder), 404);
         $currentFolder = trim($requestedFolder, '/');
-        abort_unless($currentFolder === '' || $folderPaths->contains($currentFolder), 404);
+        abort_unless($currentFolder === '' || $folderPaths->containsStrict($currentFolder), 404);
 
         $prefix = $currentFolder === '' ? '' : $currentFolder . '/';
         $folders = $folderPaths
             ->filter(fn ($path) => str_starts_with($path, $prefix) && $path !== $currentFolder)
-            ->map(function ($path) use ($prefix, $documents) {
-                $name = Str::before(substr($path, strlen($prefix)), '/');
-
-                if ($name === '') {
-                    return null;
-                }
-
-                $folderPath = $prefix . $name;
-                $count = $documents->filter(fn ($document) => $document->folder_path === $folderPath || str_starts_with((string) $document->folder_path, $folderPath . '/'))->count();
-
-                return ['name' => $name, 'path' => $folderPath, 'count' => $count];
-            })
-            ->filter()
-            ->unique('path')
+            ->filter(fn ($path) => ! str_contains(substr($path, strlen($prefix)), '/'))
+            ->map(fn ($path) => [
+                'name' => substr($path, strlen($prefix)),
+                'path' => $path,
+                'count' => $folderCounts[$path],
+            ])
             ->sortBy('name')
             ->values();
 
-        $folderDocuments = $documents->where('folder_path', $currentFolder)->values();
+        $folderDocuments = Document::query()->where('folder_path', $currentFolder)->orderBy('original_name')->get()
+            ->whereStrict('folder_path', $currentFolder)->values()->load('uploader');
         $breadcrumbPath = '';
         $breadcrumbs = collect(explode('/', $currentFolder))
             ->filter()
@@ -79,7 +75,7 @@ class DocumentController extends Controller
             'folderOptions' => $folderOptions,
             'folders' => $folders,
             'searchNames' => $searchNames,
-            'totalFiles' => $documents->count(),
+            'totalFiles' => $documentPaths->count(),
         ]);
     }
 

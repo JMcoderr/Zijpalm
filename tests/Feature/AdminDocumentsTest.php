@@ -4,6 +4,7 @@ use App\Models\Document;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -43,6 +44,35 @@ it('shows a folder-based document explorer and an admin navigation link next to 
         ->assertSee('.pdf')
         ->assertSee('Bestanden of map uploaden')
         ->assertSee('Uploaden');
+});
+
+it('counts documents in nested folders without loading them into the current listing', function () {
+    foreach (['2026', '2026/Notulen', '2026/Notulen', '2026/Notulen/Definitief', '2025'] as $index => $folder) {
+        Document::create([
+            'original_name' => "Bestand $index.pdf",
+            'path' => "bestand-$index.pdf",
+            'category' => 'pdf',
+            'folder_path' => $folder,
+            'size' => 100,
+            'user_id' => $this->admin->id,
+        ]);
+    }
+
+    $loaded = [];
+    Event::listen('eloquent.retrieved: '.Document::class, function (Document $document) use (&$loaded) {
+        $loaded[] = $document->original_name;
+    });
+
+    $this->actingAs($this->admin)->get(route('admin.documents.index', ['folder' => '2026']))
+        ->assertOk()
+        ->assertViewHas('totalFiles', 5)
+        ->assertViewHas('folders', fn ($folders) => $folders->all() === [
+            ['name' => 'Notulen', 'path' => '2026/Notulen', 'count' => 3],
+        ])
+        ->assertSeeText('Bestand 0.pdf')
+        ->assertDontSeeText('Bestand 1.pdf');
+
+    expect($loaded)->toBe(['Bestand 0.pdf']);
 });
 
 it('stores PDF uploads in their folder hierarchy and browses nested folders', function () {
