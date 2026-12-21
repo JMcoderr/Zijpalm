@@ -37,9 +37,9 @@
 
         uploadFiles.forEach(item => transfer.items.add(item.file));
         input.files = transfer.files;
-        selectedFiles = uploadFiles;
-        chosenFiles = uploadFiles.map(item => item.relativePath);
-        skippedFiles = pickedFiles.filter(file => !supportedExtensions.includes(file.name.split('.').pop().toLowerCase())).map(file => file.webkitRelativePath || file.name);
+        this.selectedFiles = uploadFiles;
+        this.chosenFiles = uploadFiles.map(item => item.relativePath);
+        this.skippedFiles = pickedFiles.filter(file => !supportedExtensions.includes(file.name.split('.').pop().toLowerCase())).map(file => file.webkitRelativePath || file.name);
     },
 } ">
     <x-zijpalm-div title="Bestanden" color="transparent" :editable="false" />
@@ -230,7 +230,9 @@
             </ul>
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:button type="button" x-on:click="uploadDocumentsModal = false" x-bind:disabled="uploading">Annuleren</flux:button>
-                <flux:button type="submit" icon="arrow-up-tray" variant="primary" x-bind:disabled="uploading || chosenFiles.length === 0 || chosenFiles.length > 500" class="min-w-32">
+                <flux:button type="submit" :loading="false" variant="primary" x-bind:disabled="uploading || chosenFiles.length === 0 || chosenFiles.length > 500" class="min-w-32">
+                    <flux:icon.arrow-up-tray x-show="!uploading" class="size-4" aria-hidden="true"/>
+                    <flux:icon icon="loading" x-show="uploading" x-cloak class="size-4 animate-spin" aria-hidden="true"/>
                     <span x-text="uploading ? 'Uploaden...' : 'Uploaden'">Uploaden</span>
                 </flux:button>
             </div>
