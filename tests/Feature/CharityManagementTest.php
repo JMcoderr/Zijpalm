@@ -66,13 +66,17 @@ it('adds and edits a member and can restore them without deleting history', func
     $this->admin->forceFill(['super' => now()])->save();
     $index = route('charity.members.index');
     $this->get($index)->assertOk()->assertSeeText('Leden importeren');
-    $this->post(route('charity.members.store'), ['full_name' => 'Nieuw lid'])->assertRedirect($index);
+    $this->post(route('charity.members.store'), ['full_name' => 'Nieuw lid', 'personnel_number' => '00042'])->assertRedirect($index);
     $member = CharityMember::query()->sole();
 
     $this->get(route('charity.members.edit', $member))->assertOk()->assertSee('Nieuw lid');
-    $this->patch(route('charity.members.update', $member), ['full_name' => 'Gewijzigd lid'])->assertRedirect($index);
+    $this->patch(route('charity.members.update', $member), [
+        'full_name' => 'Gewijzigd lid', 'personnel_number' => '00042',
+    ])->assertRedirect($index)->assertSessionHasNoErrors();
     $this->delete(route('charity.members.archive', $member))->assertRedirect($index);
     $this->assertSoftDeleted($member);
+    $this->post(route('charity.members.store'), ['full_name' => 'Dubbel lid', 'personnel_number' => '00042'])
+        ->assertSessionHasErrors('personnel_number');
     $this->get(route('charity.members.edit', $member))->assertOk()->assertSeeText('Weer actief maken');
     $this->patch(route('charity.members.restore', $member))->assertRedirect($index);
     $this->assertDatabaseHas('charity_members', ['id' => $member->id, 'full_name' => 'Gewijzigd lid', 'deleted_at' => null]);
@@ -115,15 +119,20 @@ it('grants and revokes ordinary admin rights without allowing superadmin removal
 
 it('exports active members as text and only confirmed payments without bank details', function () {
     $this->admin->forceFill(['super' => now()])->save();
-    $member = CharityMember::create(['full_name' => '=10+20', 'email' => 'member@example.test', 'dob' => '1985-04-12']);
+    $member = CharityMember::create([
+        'personnel_number' => '00042', 'full_name' => '=10+20', 'email' => 'member@example.test',
+        'dob' => '1985-04-12', 'years_of_service' => '2010-03-01',
+    ]);
     CharityMember::create(['full_name' => 'Oud lid'])->delete();
 
     $members = $this->get(route('charity.members.export'))->assertDownload('lief-en-leed-leden.xlsx');
     expect($members->headers->hasCacheControlDirective('no-store'))->toBeTrue();
     $memberSheet = readCharityManagementSheet($members->streamedContent());
     expect($memberSheet->getHighestRow())->toBe(2)
-        ->and($memberSheet->getHighestDataColumn())->toBe('C')
-        ->and($memberSheet->getCell('B2')->getValue())->toBe('=10+20')
+        ->and($memberSheet->toArray(null, true, false))->toBe([
+            ['Personeelsnummer', 'Naam', 'E-mailadres', 'Datum indiensttreding', 'Geboortedatum'],
+            ['00042', '=10+20', 'member@example.test', '01-03-2010', '12-04-1985'],
+        ])
         ->and($memberSheet->getCell('B2')->getDataType())->toBe(DataType::TYPE_STRING);
 
     $event = CharityEvent::create(['title' => 'Voorbeeld']);

@@ -14,11 +14,17 @@ class CharityExportController extends Controller
 {
     public function members(): StreamedResponse
     {
-        $members = CharityMember::query()->select(['id', 'full_name', 'name', 'email'])->lazyById();
+        $members = CharityMember::query()->select(['id', 'personnel_number', 'full_name', 'name', 'email', 'years_of_service', 'dob'])->lazyById();
 
-        return $this->download('lief-en-leed-leden.xlsx', ['Lidnummer', 'Naam', 'E-mailadres'], (static function () use ($members): iterable {
+        return $this->download('lief-en-leed-leden.xlsx', ['Personeelsnummer', 'Naam', 'E-mailadres', 'Datum indiensttreding', 'Geboortedatum'], (static function () use ($members): iterable {
             foreach ($members as $member) {
-                yield [$member->id, $member->full_name ?: $member->name, $member->email];
+                yield [
+                    $member->personnel_number,
+                    $member->full_name ?: $member->name,
+                    $member->email,
+                    $member->years_of_service?->format('d-m-Y'),
+                    $member->dob?->format('d-m-Y'),
+                ];
             }
         })());
     }
