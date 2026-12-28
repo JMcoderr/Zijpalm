@@ -16,8 +16,9 @@
             <summary class="cursor-pointer font-semibold">Leden importeren</summary>
             <form method="POST" action="{{ route('charity.members.import') }}" enctype="multipart/form-data" class="space-y-3 py-3">
                 @csrf
-                <p class="text-sm text-zinc-600">Gebruik een UTF-8-CSV met komma's en de kolommen <code>full_name,email,dob,years_of_service</code>. Alleen de naam is verplicht. Gebruik JJJJ-MM-DD voor datums. De import voegt alle rijen als nieuwe leden toe; importeer een lijst niet opnieuw.</p>
-                <flux:input name="members_file" label="CSV-bestand" type="file" accept=".csv,text/csv" required />
+                <p class="text-sm text-zinc-600">Gebruik het Lief &amp; Leed-Excelbestand (.xlsx) met het personeelsnummer in de kolom Mdw. Een bestaand personeelsnummer wordt niet overschreven. Controleer bestaande leden zonder personeelsnummer vóór het importeren.</p>
+                <p class="text-sm text-zinc-600">Een UTF-8-CSV met komma's en de kolommen <code>full_name,email,dob,years_of_service</code> blijft mogelijk. Gebruik JJJJ-MM-DD voor CSV-datums. Importeer een lijst niet opnieuw.</p>
+                <flux:input name="members_file" label="Excel- of CSV-bestand" type="file" accept=".xlsx,.csv" required />
                 @error('members_file', 'import')
                     <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
                 @enderror

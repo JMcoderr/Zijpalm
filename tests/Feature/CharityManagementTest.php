@@ -9,7 +9,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 
 uses(RefreshDatabase::class);
 
@@ -117,6 +120,43 @@ it('grants and revokes ordinary admin rights without allowing superadmin removal
     $this->assertModelMissing($new);
 });
 
+it('imports the HR Excel layout and refuses duplicate personnel numbers without adding partial rows', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $book = new Spreadsheet;
+    $sheet = $book->getActiveSheet();
+    $sheet->fromArray(['Lief & Leed'], null, 'B1');
+    $sheet->fromArray(['Mdw.', 'Naam medewerk(st)er', 'Roepnaam', 'Jaar', 'Periode', 'Geboren', 'In dienst (dienstjr.)', 'Mail werk'], null, 'A4');
+    $sheet->fromArray([
+        null, 'Voorbeeldlid', 'Voorbeeld', 2026, 9,
+        Date::PHPToExcel(new DateTimeImmutable('1985-04-12')),
+        Date::PHPToExcel(new DateTimeImmutable('2010-03-01')),
+        'sample@example.test',
+    ], null, 'A5');
+    $sheet->setCellValueExplicit('A5', '00042', DataType::TYPE_STRING);
+    $book->createSheet()->setCellValue('A1', 'Geen ledenlijst');
+
+    $url = route('charity.members.import');
+    $this->post($url, ['members_file' => charityExcelUpload($book)])
+        ->assertRedirect(route('charity.members.index'))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('charity_members', [
+        'personnel_number' => '00042', 'full_name' => 'Voorbeeldlid', 'email' => 'sample@example.test',
+    ]);
+    $member = CharityMember::query()->sole();
+    expect($member->dob->toDateString())->toBe('1985-04-12')
+        ->and($member->years_of_service->toDateString())->toBe('2010-03-01');
+
+    $sheet->setCellValueExplicit('A5', '00043', DataType::TYPE_STRING);
+    $sheet->fromArray(['00043', 'Dubbel lid'], null, 'A6');
+    $this->post($url, ['members_file' => charityExcelUpload($book)])
+        ->assertSessionHasErrors(['members_file'], null, 'import');
+    $this->assertDatabaseCount('charity_members', 1);
+
+    $sheet->setCellValueExplicit('A6', '00042', DataType::TYPE_STRING);
+    $this->post($url, ['members_file' => charityExcelUpload($book)])
+        ->assertSessionHasErrors(['members_file'], null, 'import');
+    $this->assertDatabaseCount('charity_members', 1);
+});
+
 it('exports active members as text and only confirmed payments without bank details', function () {
     $this->admin->forceFill(['super' => now()])->save();
     $member = CharityMember::create([
@@ -163,5 +203,17 @@ function readCharityManagementSheet(string $content): Worksheet
         return (new Xlsx)->load($path)->getActiveSheet();
     } finally {
         unlink($path);
+    }
+}
+
+function charityExcelUpload(Spreadsheet $book): UploadedFile
+{
+    ob_start();
+    try {
+        (new XlsxWriter($book))->save('php://output');
+
+        return UploadedFile::fake()->createWithContent('leden.xlsx', ob_get_contents());
+    } finally {
+        ob_end_clean();
     }
 }
