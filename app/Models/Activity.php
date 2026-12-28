@@ -436,6 +436,7 @@ class Activity extends Model
     {
         // Create an Excel file with the applications for the given activity
         $applications = $this->applications;
+        $questions = $this->questions->sortBy('id')->values();
         // Activive applications
         // $activeApplications = $applications->where('status', ApplicationStatus::Active);
         $activeApplications = $applications->whereIn('status', [
@@ -502,7 +503,7 @@ class Activity extends Model
             // Sort the questions by id to ensure the order is correct
             // This is done to make sure the answers are in the same order as the questions
             $col = 8;
-            foreach ($this->questions->sortBy('id') as $question) {
+            foreach ($questions as $question) {
                 $sheet->setCellValueExplicit([$col, 2], $question->query, DataType::TYPE_STRING);
                 $col++;
             }
@@ -548,15 +549,9 @@ class Activity extends Model
                     $sheet->setCellValue($paidAmountCoordinate, '');
                 }
 
-                // Prefer answers by question ID, but keep a positional fallback for legacy rows.
                 $answersByQuestionId = $application->answers->keyBy('question_id');
-                $answersByPosition = $application->answers->values();
-                foreach ($this->questions->sortBy('id')->values() as $index => $question) {
+                foreach ($questions as $index => $question) {
                     $answer = $answersByQuestionId->get($question->id)?->answer;
-
-                    if (($answer === null || $answer === '') && isset($answersByPosition[$index])) {
-                        $answer = $answersByPosition[$index]?->answer;
-                    }
 
                     $sheet->setCellValueExplicit([8 + $index, $row], $answer ?? '', DataType::TYPE_STRING);
                 }
