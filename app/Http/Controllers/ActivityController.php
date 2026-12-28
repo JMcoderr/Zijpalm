@@ -186,11 +186,11 @@ class ActivityController extends Controller
             $hasQuantityInput = $quantityRaw !== null && $quantityRaw !== '';
             $hasUnitPriceInput = $unitPriceRaw !== null && $unitPriceRaw !== '';
 
-            $quantity = $hasQuantityInput ? max(0, (float) str_replace(',', '.', (string) $quantityRaw)) : 0.0;
+            $quantity = $hasQuantityInput ? max(0, (float) str_replace(',', '.', (string) $quantityRaw)) : null;
             $unitPrice = $hasUnitPriceInput ? formatPriceForDb((string) $unitPriceRaw) : 0.0;
 
             $hasDescription = $description !== '';
-            $isCompleteRow = $hasDescription && $hasQuantityInput && $hasUnitPriceInput;
+            $isCompleteRow = $hasDescription && $hasUnitPriceInput;
 
             // Persist only fully completed rows.
             if (!$isCompleteRow) {
@@ -201,7 +201,7 @@ class ActivityController extends Controller
                 'description' => $description,
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
-                'total' => round($quantity * $unitPrice, 2),
+                'total' => round(($quantity ?? 1) * $unitPrice, 2),
             ];
         }
 
