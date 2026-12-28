@@ -228,8 +228,14 @@
         >
             Terug naar Lief & Leed
         </a>
-        <flux:button :href="route('charity.requests.payment-report')" class="w-full">
-            Betaalde aanvragen exporteren
-        </flux:button>
+        <form method="get" action="{{ route('charity.requests.payment-report') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
+            <h2 class="font-semibold text-zinc-900">Betaalde aanvragen exporteren</h2>
+            <p class="text-sm text-zinc-700">Filter op betaaldatum. Laat beide datums leeg om alles te exporteren.</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <flux:input type="date" name="paid_from" label="Betaald vanaf" :value="old('paid_from')" />
+                <flux:input type="date" name="paid_through" label="Betaald tot en met" :value="old('paid_through')" />
+            </div>
+            <flux:button type="submit" class="w-full">Download Excel</flux:button>
+        </form>
     </div>
 </x-layouts.auth>

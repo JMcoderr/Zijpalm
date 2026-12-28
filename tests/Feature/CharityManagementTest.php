@@ -194,6 +194,35 @@ it('exports active members as text and only confirmed payments without bank deta
     ]);
 });
 
+it('filters paid exports by inclusive Dutch dates even when the clock changes', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $member = CharityMember::create(['full_name' => 'Voorbeeldlid']);
+    $cost = CharityEvent::create(['title' => 'Voorbeeld'])
+        ->eventCosts()->create(['amount' => '25.75', 'start_date' => '2025-01-01']);
+    $ids = [];
+
+    foreach (['2026-03-28 22:59:59', '2026-03-28 23:00:00', '2026-03-29 21:59:59', '2026-03-29 22:00:00'] as $paidAt) {
+        $payment = CharityRequest::create([
+            'charity_member_id' => $member->id, 'charity_event_cost_id' => $cost->id, 'requester_email' => 'paid@example.test',
+        ]);
+        $payment->forceFill(['status' => CharityRequestStatus::Paid, 'paid_at' => $paidAt])->save();
+        $ids[] = $payment->id;
+    }
+
+    $response = $this->get(route('charity.requests.payment-report', [
+        'paid_from' => '2026-03-29', 'paid_through' => '2026-03-29',
+    ]))->assertDownload('lief-en-leed-betaald.xlsx');
+    $payments = readCharityManagementSheet($response->streamedContent());
+    expect($payments->rangeToArray('A2:C3', null, true, false))->toBe([
+        [$ids[1], 'Voorbeeld', '29-03-2026'],
+        [$ids[2], 'Voorbeeld', '29-03-2026'],
+    ])->and($payments->getHighestDataRow())->toBe(3);
+
+    $this->get(route('charity.requests.payment-report', [
+        'paid_from' => '2026-03-30', 'paid_through' => '2026-03-29',
+    ]))->assertSessionHasErrors('paid_through');
+});
+
 function readCharityManagementSheet(string $content): Worksheet
 {
     $path = tempnam(sys_get_temp_dir(), 'charity-report-');
