@@ -47,15 +47,20 @@ it('downloads the participant workbook when a linked member account is missing',
     }
 });
 
-it('serves the participant workbook through the admin download route', function () {
+it('exports registration contacts and leaves only unanswered question cells empty', function () {
     $admin = User::factory()->create(['is_admin' => true]);
     $activity = Activity::factory()->create(['maxParticipants' => 10]);
-    $user = User::factory()->create();
-    Application::factory()->create([
+    $user = User::factory()->create(['email' => 'profile@example.test', 'phone' => '0611111111']);
+    $activity->questions()->create(['type' => 'text', 'query' => 'Opmerking over eten', 'price' => 0]);
+    $question = $activity->questions()->create(['type' => 'text', 'query' => 'Naam kind', 'price' => 0]);
+    $application = Application::factory()->create([
         'activity_id' => $activity->id,
         'user_id' => $user->id,
         'status' => ApplicationStatus::Active,
+        'email' => 'registration@example.test',
+        'phone' => '0622222222',
     ]);
+    $application->answers()->create(['question_id' => $question->id, 'answer' => 'Voorbeeldkind']);
 
     $response = $this->actingAs($admin)
         ->get(route('admin.activities.download', ['activity' => $activity->id]))
@@ -63,7 +68,20 @@ it('serves the participant workbook through the admin download route', function 
         ->assertDownload('aanmeldingen_' . $activity->id . '.xlsx');
 
     $tempFile = $response->baseResponse->getFile()->getPathname();
-    if (is_file($tempFile)) {
-        unlink($tempFile);
+    $spreadsheet = null;
+    try {
+        $spreadsheet = IOFactory::load($tempFile);
+        $sheet = $spreadsheet->getSheetByName('Aanmeldingen');
+        expect($sheet->getCell('D3')->getValue())->toBe('registration@example.test')
+            ->and($sheet->getCell('E3')->getValue())->toBe('0622222222')
+            ->and($sheet->getCell('H2')->getValue())->toBe('Opmerking over eten')
+            ->and((string) $sheet->getCell('H3')->getValue())->toBe('')
+            ->and($sheet->getCell('I2')->getValue())->toBe('Naam kind')
+            ->and($sheet->getCell('I3')->getValue())->toBe('Voorbeeldkind');
+    } finally {
+        $spreadsheet?->disconnectWorksheets();
+        if (is_file($tempFile)) {
+            unlink($tempFile);
+        }
     }
 });
