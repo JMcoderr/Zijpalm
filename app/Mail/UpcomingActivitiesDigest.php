@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\Activity;
 use App\Models\Content as ContentModel;
+use App\Support\ConfiguredSiteUrl;
 use BumpCore\EditorPhp\EditorPhp;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -88,6 +89,7 @@ class UpcomingActivitiesDigest extends Mailable
             }
             
         $introHtml = $this->sanitizeIntroHtml($this->normalizeIntroLinks($this->plainTextLinks($introHtml)));
+        $urls = ConfiguredSiteUrl::generator();
         try {
             $renderedContent = view('mail.upcoming-activities-digest', [
                 'user' => null,
@@ -95,6 +97,7 @@ class UpcomingActivitiesDigest extends Mailable
                 'activities' => $upcomingActivities,
                 'runningActivities' => $this->runningActivities,
                 'products' => $this->products,
+                'urls' => $urls,
                 'batch_size' => $this->validatedData['batch_size'],
                 'delay' => $this->validatedData['delay'],
             ])->render();
@@ -112,7 +115,7 @@ class UpcomingActivitiesDigest extends Mailable
 
                 foreach ($this->runningActivities as $activity) {
                     $renderedContent .= '<li><strong>' . e($activity->title) . '</strong><br>';
-                    $renderedContent .= 'zijpalm.nl/activiteiten/' . e((string) $activity->id) . '</li>';
+                    $renderedContent .= e($urls->route('activity.show', $activity)) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
@@ -129,7 +132,7 @@ class UpcomingActivitiesDigest extends Mailable
                         $renderedContent .= ' - ' . e($activity->location);
                     }
 
-                    $renderedContent .= '<br>zijpalm.nl/activiteiten/' . e((string) $activity->id) . '</li>';
+                    $renderedContent .= '<br>' . e($urls->route('activity.show', $activity)) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
@@ -140,7 +143,7 @@ class UpcomingActivitiesDigest extends Mailable
 
                 foreach ($this->products as $product) {
                     $renderedContent .= '<li><strong>' . e($product->name) . '</strong><br>';
-                    $renderedContent .= 'zijpalm.nl/shop/' . e((string) $product->id) . '</li>';
+                    $renderedContent .= e($urls->route('product.show', $product)) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
