@@ -71,6 +71,24 @@ it('rejects nonexistent organizer accounts', function () {
     expect($this->activity->fresh()->organizer_user_ids)->toBeNull();
 });
 
+it('keeps fixed costs without a quantity and preserves explicitly entered quantities', function () {
+    $this->actingAs($this->admin)->put(route('activity.update', $this->activity), [
+        'end-date' => $this->activity->end->toDateString(),
+        'manual_finance_entries' => [
+            ['description' => 'Zaalhuur', 'quantity' => '', 'unit_price' => '12.50'],
+            ['description' => 'Materialen', 'quantity' => '2', 'unit_price' => '3.00'],
+            ['description' => 'Gereserveerd', 'quantity' => '0', 'unit_price' => '5.00'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $entries = $this->activity->fresh()->manual_income_entries;
+    expect(array_column($entries, 'quantity'))->toEqual([null, 2, 0])
+        ->and(array_column($entries, 'total'))->toEqual([12.50, 6, 0]);
+
+    $this->get(route('activity.show', $this->activity))->assertOk()
+        ->assertSeeTextInOrder(['Zaalhuur', '12,50', 'Materialen', 'Gereserveerd', '18,50']);
+});
+
 it('shows assigned organizers only the read-only list without payment or management information', function () {
     $this->activity->update(['organizer_user_ids' => [$this->organizer->id], 'maxParticipants' => 36]);
     $application = Application::factory()->create([
