@@ -14,8 +14,8 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
 });
 
-it('stores admin documents privately and downloads them with the original name', function () {
-    $file = UploadedFile::fake()->create('Notulen.docx', 32, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+it('stores admin documents of up to 50 MB privately and downloads them with the original name', function () {
+    $file = UploadedFile::fake()->create('Notulen.docx', 50 * 1024, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 
     $this->actingAs($this->admin)->post(route('admin.documents.store'), ['files' => [$file]])
         ->assertSessionHasNoErrors()->assertRedirect(route('admin.documents.index'));
@@ -83,7 +83,7 @@ it('stores PDF uploads in their folder hierarchy and browses nested folders', fu
     }
 });
 
-it('replaces an edited document in place and keeps its folder', function () {
+it('replaces an edited document of up to 50 MB in place and keeps its folder', function () {
     Storage::disk('admin_documents')->put('old-offer.pdf', 'old version');
     $document = Document::create([
         'original_name' => 'Offerte.pdf', 'path' => 'old-offer.pdf', 'category' => 'pdf',
@@ -91,7 +91,7 @@ it('replaces an edited document in place and keeps its folder', function () {
     ]);
 
     $this->actingAs($this->admin)->post(route('admin.documents.replace', $document), [
-        'file' => UploadedFile::fake()->create('Offerte aangepast.pdf', 24, 'application/pdf'),
+        'file' => UploadedFile::fake()->create('Offerte aangepast.pdf', 50 * 1024, 'application/pdf'),
     ])->assertSessionHasNoErrors()->assertRedirect(route('admin.documents.index', ['folder' => 'Offertes/2026']));
 
     $document->refresh();
@@ -103,7 +103,7 @@ it('replaces an edited document in place and keeps its folder', function () {
     Storage::disk('admin_documents')->assertExists($document->path);
 });
 
-it('keeps the existing document when a replacement file is invalid', function () {
+it('keeps the existing document when a replacement file is invalid', function (string $name, int $size, string $mime, string $error) {
     Storage::disk('admin_documents')->put('old-offer.pdf', 'old version');
     $document = Document::create([
         'original_name' => 'Offerte.pdf', 'path' => 'old-offer.pdf', 'category' => 'pdf',
@@ -113,18 +113,21 @@ it('keeps the existing document when a replacement file is invalid', function ()
 
     $this->actingAs($this->admin)->from($folderUrl)->post(route('admin.documents.replace', $document), [
         'replace_document_id' => $document->id,
-        'file' => UploadedFile::fake()->create('Niet toegestaan.txt', 12, 'text/plain'),
+        'file' => UploadedFile::fake()->create($name, $size, $mime),
     ])->assertRedirect($folderUrl)->assertSessionHasErrors('file');
 
     $this->get($folderUrl)->assertOk()
-        ->assertSee('Alleen PDF-, Word- en Excel-bestanden zijn toegestaan.')
+        ->assertSee($error)
         ->assertSee('replaceDocumentModal: true', false);
 
     expect($document->fresh()->path)->toBe('old-offer.pdf')
         ->and($document->fresh()->original_name)->toBe('Offerte.pdf');
     Storage::disk('admin_documents')->assertExists('old-offer.pdf');
     expect(Storage::disk('admin_documents')->allFiles())->toBe(['old-offer.pdf']);
-});
+})->with([
+    'extension' => ['Niet toegestaan.txt', 12, 'text/plain', 'Alleen PDF-, Word- en Excel-bestanden zijn toegestaan.'],
+    'oversized' => ['Te groot.pdf', 50 * 1024 + 1, 'application/pdf', 'Een bestand mag maximaal 50 MB groot zijn.'],
+]);
 
 it('rejects unsafe folder paths and mismatched folder upload metadata', function (string $relativePath) {
     $this->actingAs($this->admin)->from(route('admin.documents.index'))->post(route('admin.documents.store'), [
@@ -225,7 +228,7 @@ it('rejects invalid files without keeping any part of the batch', function (stri
     $invalidFile = match ($scenario) {
         'disguised' => new UploadedFile(__FILE__, 'Bestand.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true),
         'disguised-pdf' => new UploadedFile(__FILE__, 'Bestand.pdf', 'application/pdf', null, true),
-        'oversized' => UploadedFile::fake()->create('Te groot.docx', 20481, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        'oversized' => UploadedFile::fake()->create('Te groot.docx', 50 * 1024 + 1, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
         'extension' => UploadedFile::fake()->create('Bestand.exe', 16, 'application/msword'),
     };
 

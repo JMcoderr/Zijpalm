@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Document;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use Illuminate\Validation\Rules\File;
@@ -17,7 +18,7 @@ class StoreDocumentsRequest extends FormRequest
     {
         return [
             'files' => ['required', 'array', 'min:1', 'max:500'],
-            'files.*' => ['required', File::types(['doc', 'docx', 'xls', 'xlsx', 'pdf'])->max(20480), 'extensions:doc,docx,xls,xlsx,pdf'],
+            'files.*' => ['required', File::types(['doc', 'docx', 'xls', 'xlsx', 'pdf'])->max(Document::MAX_UPLOAD_MB * 1024), 'extensions:doc,docx,xls,xlsx,pdf'],
             'current_folder' => ['nullable', 'string', 'max:255'],
             'relative_paths' => ['sometimes', 'array', 'max:500'],
             'relative_paths.*' => ['required', 'string', 'max:2048'],
@@ -78,7 +79,7 @@ class StoreDocumentsRequest extends FormRequest
             'files.max' => 'Upload maximaal 500 bestanden tegelijk.',
             'files.*.mimes' => 'Alleen PDF-, Word- en Excel-bestanden zijn toegestaan (pdf, doc, docx, xls, xlsx).',
             'files.*.extensions' => 'Alleen PDF-, Word- en Excel-bestanden zijn toegestaan (pdf, doc, docx, xls, xlsx).',
-            'files.*.max' => 'Een bestand mag maximaal 20 MB groot zijn.',
+            'files.*.max' => 'Een bestand mag maximaal '.Document::MAX_UPLOAD_MB.' MB groot zijn.',
             'files.*.uploaded' => 'Het bestand kon niet worden ontvangen. Controleer de bestandsgrootte.',
             'relative_paths.max' => 'Upload maximaal 500 bestanden tegelijk.',
         ];
