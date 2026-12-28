@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
+beforeEach(function () {
+    config(['app.url' => 'https://zijpalmtest.nl']);
+});
+
 it('preserves the digest automation contract and plain text activity links', function () {
     Content::updateOrCreate(['name' => 'email-toekomstige-activiteiten'], [
         'type' => 'email',
@@ -44,14 +48,20 @@ it('preserves the digest automation contract and plain text activity links', fun
             'Nieuws &amp; updates van Zijpalm',
             $activity->title,
             $running->title,
-            'src="https://zijpalm.nl/storage/images/zijpalm_logo_rgba5_77_124.png"'
+            'src="https://zijpalmtest.nl/images/zijpalm-mail-logo.png"'
         )
         ->not->toContain('Activiteiten &amp; Shop / Overig')
         ->toContain('<div style="font-family:')
-        ->toContain('zijpalm.nl/activiteiten/' . $activity->id)
-        ->not->toContain('href="https://zijpalm.nl/activiteiten/')
+        ->toContain('https://zijpalmtest.nl/activiteiten/' . $activity->id)
+        ->not->toContain('zijpalm.nl', 'href="https://zijpalmtest.nl/activiteiten/')
         ->and(substr_count($payload['body'], $running->title))->toBe(1)
         ->and($mail->attachments())->toBe([]);
+
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="UTF-8">' . $payload['body']);
+    $xpath = new DOMXPath($document);
+    expect($xpath->evaluate('boolean(//div[starts-with(normalize-space(p[1]), "Met vriendelijke groet")]/preceding-sibling::*[1]/*[last()][self::p and starts-with(normalize-space(.), "De links staan als gewone tekst")])'))
+        ->toBeTrue();
 });
 
 it('sends only selected shop products without including unselected activities', function () {
@@ -74,7 +84,7 @@ it('sends only selected shop products without including unselected activities', 
             ->and($mail->runningActivities)->toHaveCount(0)
             ->and($mail->products->pluck('id')->all())->toBe([$product->id])
             ->and($payload['emails'])->toBe([$recipient->email])
-            ->and($payload['body'])->toContain('Shop / Overig', $product->name, 'zijpalm.nl/shop/' . $product->id)
+            ->and($payload['body'])->toContain('Shop / Overig', $product->name, 'https://zijpalmtest.nl/shop/' . $product->id)
             ->not->toContain('Niet geselecteerd product')
             ->and($payload['batch_size'])->toBe(50)
             ->and($payload['delay'])->toBe(61);
@@ -227,7 +237,7 @@ it('keeps shop products in the fallback body if rendering fails', function () {
     ], collect([$product]));
 
     $payload = json_decode($mail->content()->with['jsonBody'], true, flags: JSON_THROW_ON_ERROR);
-    expect($payload['body'])->toContain($product->name, 'zijpalm.nl/shop/' . $product->id)
+    expect($payload['body'])->toContain($product->name, 'https://zijpalmtest.nl/shop/' . $product->id)
         ->and($payload['batch_size'])->toBe(50)->and($payload['delay'])->toBe(61);
 });
 
