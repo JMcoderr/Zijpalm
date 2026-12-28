@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CharityMemberController extends Controller
@@ -37,7 +38,7 @@ class CharityMemberController extends Controller
 
     public function update(Request $request, CharityMember $charityMember): RedirectResponse
     {
-        $charityMember->update($request->validate($this->rules()));
+        $charityMember->update($request->validate($this->rules($charityMember)));
 
         return redirect()->route('charity.members.index')->with('status', 'Het lid is aangepast.');
     }
@@ -113,9 +114,15 @@ class CharityMemberController extends Controller
         throw ValidationException::withMessages(['members_file' => $message])->errorBag('import');
     }
 
-    private function rules(): array
+    private function rules(?CharityMember $member = null): array
     {
+        $uniqueNumber = Rule::unique('charity_members', 'personnel_number');
+        if ($member !== null) {
+            $uniqueNumber->ignore($member);
+        }
+
         return [
+            'personnel_number' => ['nullable', 'string', 'max:32', 'regex:/\A[0-9]+\z/', $uniqueNumber],
             'full_name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'dob' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:today'],

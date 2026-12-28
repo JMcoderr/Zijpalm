@@ -12,6 +12,7 @@ class CharityMember extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'personnel_number',
         'email',
         'full_name',
         'name',
@@ -21,6 +22,7 @@ class CharityMember extends Model
 
     // Keep personal member details out of default API and log serialization.
     protected $hidden = [
+        'personnel_number',
         'email',
         'full_name',
         'name',
