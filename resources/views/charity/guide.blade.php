@@ -67,9 +67,9 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">5. Leden beheren - alleen superbeheerder</h2>
             <ul class="space-y-2 text-sm text-zinc-700">
-                <li>Voeg een lid handmatig toe of importeer meerdere leden met een UTF-8-CSV-bestand.</li>
-                <li>Gebruik bij import de kolommen <code>full_name,email,dob,years_of_service</code>. Alleen <code>full_name</code> is verplicht; datums gebruiken <code>JJJJ-MM-DD</code>.</li>
-                <li>Een import voegt alle rijen als nieuwe leden toe. Importeer hetzelfde bestand dus niet opnieuw, anders ontstaan dubbele leden.</li>
+                <li>Voeg een lid handmatig toe of importeer het Lief &amp; Leed-Excelbestand (.xlsx). Het personeelsnummer staat in de kolom Mdw.</li>
+                <li>Voor een UTF-8-CSV gebruik je de kolommen <code>full_name,email,dob,years_of_service</code> en datums als <code>JJJJ-MM-DD</code>.</li>
+                <li>Een import voegt alleen nieuwe leden toe. Bestaande personeelsnummers worden niet overschreven. Controleer vooraf of bestaande leden zonder personeelsnummer niet ook in het bestand staan.</li>
                 <li>Bewerk gegevens als ze veranderen. Archiveer een lid dat uit dienst is; zo blijft de aanvraaggeschiedenis bewaard. Een gearchiveerd lid kan later weer actief worden gemaakt.</li>
                 <li>De ledenexport bevat alleen actieve leden.</li>
             </ul>
