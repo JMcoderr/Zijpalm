@@ -28,6 +28,8 @@
                 </div>
                 <div class="font-bold border-e-2 border-[rgba(0,0,0,0.55)] px-4 py-2">{{ __('Beheerders') }}</div>
                 <div class="font-bold px-4 py-2">{{$admins}}</div>
+                <div class="font-bold border-e-2 border-[rgba(0,0,0,0.55)] px-4 py-2">{{ __('Lief & Leed-leden') }}</div>
+                <div class="font-bold px-4 py-2">{{ $charityMemberCount }}</div>
             </div>
 
             {{-- Search the whole member list by name --}}

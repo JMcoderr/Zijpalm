@@ -17,6 +17,7 @@ use App\Mail\ActivityReminder;
 use App\Mail\NotifyAllMembers;
 use App\Mail\NotifyNewEmployees;
 use App\Models\Activity;
+use App\Models\CharityMember;
 use App\Models\Content;
 use App\Models\Order;
 use App\Models\Payment;
@@ -143,7 +144,9 @@ class AdminController extends Controller
             'Ereleden' => User::getByType(UserType::EreLid)->notSoftDeleted()->count(),
         ];
 
-        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'deletedUsers', 'search'));
+        $charityMemberCount = CharityMember::query()->count();
+
+        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'charityMemberCount', 'deletedUsers', 'search'));
     }
 
     public function previewAnnualInvoices(Request $request)
