@@ -24,6 +24,10 @@
             <p class="rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">
                 De betalergegevens zijn tijdelijk voor deze sessie opgeslagen.
             </p>
+        @elseif ($hasInvalidPaymentDebtorDetails)
+            <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                De opgeslagen betalergegevens zijn niet meer geldig. Vul ze opnieuw in en sla ze op voordat je een SEPA-bestand downloadt.
+            </p>
         @endif
 
         <form method="post" action="{{ route('charity.requests.payment-details') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
@@ -120,6 +124,9 @@
         @if ($acceptedRequestCount > 0)
             <form method="post" action="{{ route('charity.requests.payment-export') }}">
                 @csrf
+                @if (! $hasPaymentDebtorDetails && ! $hasInvalidPaymentDebtorDetails)
+                    <p class="mb-2 text-sm text-zinc-700">Sla eerst de betalergegevens en de uitvoeringsdatum op om de download vrij te geven.</p>
+                @endif
                 <button
                     type="submit"
                     @disabled(! $hasPaymentDebtorDetails || $requestsWithIncompletePaymentDetailsCount > 0)
@@ -128,6 +135,8 @@
                     Download SEPA XML
                 </button>
             </form>
+        @else
+            <p class="text-sm text-zinc-700">Er staan geen goedgekeurde aanvragen klaar voor een nieuwe SEPA-export.</p>
         @endif
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4" aria-labelledby="payment-batches-title">

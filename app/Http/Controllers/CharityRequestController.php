@@ -124,6 +124,9 @@ class CharityRequestController extends Controller
             ->limit(10)
             ->get();
 
+        $storedDebtorDetails = $request->session()->get(CharitySessionService::PAYMENT_DEBTOR_SESSION_KEY);
+        $hasPaymentDebtorDetails = $this->validatedPaymentDebtorDetails($storedDebtorDetails) !== null;
+
         return response()
             ->view('charity.requests.payment-overview', [
                 'requests' => $requests,
@@ -133,9 +136,8 @@ class CharityRequestController extends Controller
                 'paymentReadyTotal' => number_format($paymentReadyTotalInCents / 100, 2, ',', '.'),
                 'maxSepaPartyNameLength' => CharityPaymentReadiness::MAX_SEPA_PARTY_NAME_LENGTH,
                 'paymentBatches' => $paymentBatches,
-                'hasPaymentDebtorDetails' => $request->session()->has(
-                    CharitySessionService::PAYMENT_DEBTOR_SESSION_KEY
-                ),
+                'hasPaymentDebtorDetails' => $hasPaymentDebtorDetails,
+                'hasInvalidPaymentDebtorDetails' => $storedDebtorDetails !== null && ! $hasPaymentDebtorDetails,
             ])
             ->header('Cache-Control', 'no-store, private');
     }
@@ -187,37 +189,17 @@ class CharityRequestController extends Controller
     ): RedirectResponse|StreamedResponse {
         $encryptedDetails = $request->session()->get(CharitySessionService::PAYMENT_DEBTOR_SESSION_KEY);
 
-        if (! is_string($encryptedDetails)) {
+        if ($encryptedDetails === null) {
             return back()->withErrors([
                 'export' => 'Vul eerst de betalergegevens en uitvoeringsdatum in.',
             ]);
         }
 
-        try {
-            $storedDetails = Crypt::decrypt($encryptedDetails);
-        } catch (DecryptException) {
+        $debtorDetails = $this->validatedPaymentDebtorDetails($encryptedDetails);
+        if ($debtorDetails === null) {
             return $this->clearInvalidPaymentDebtorDetails($request);
         }
 
-        if (! is_array($storedDetails)) {
-            return $this->clearInvalidPaymentDebtorDetails($request);
-        }
-
-        $debtorValidator = Validator::make([
-            'debtor_name' => $storedDetails['name'] ?? null,
-            'debtor_iban' => $storedDetails['iban'] ?? null,
-            'execution_date' => $storedDetails['execution_date'] ?? null,
-        ], [
-            'debtor_name' => ['required', 'string', 'min:2', 'max:'.CharityPaymentReadiness::MAX_SEPA_PARTY_NAME_LENGTH],
-            'debtor_iban' => ['required', 'string', new ValidIban],
-            'execution_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-        ]);
-
-        if ($debtorValidator->fails()) {
-            return $this->clearInvalidPaymentDebtorDetails($request);
-        }
-
-        $debtorDetails = $debtorValidator->validated();
         $exportResult = DB::transaction(function () use (
             $debtorDetails,
             $paymentReadiness,
@@ -392,6 +374,35 @@ class CharityRequestController extends Controller
         return redirect()
             ->route('charity.requests.payment-overview')
             ->with('status', 'Betaling bevestigd. De bankgegevens zijn uit de applicatie verwijderd.');
+    }
+
+    private function validatedPaymentDebtorDetails(mixed $encryptedDetails): ?array
+    {
+        if (! is_string($encryptedDetails)) {
+            return null;
+        }
+
+        try {
+            $storedDetails = Crypt::decrypt($encryptedDetails);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        if (! is_array($storedDetails)) {
+            return null;
+        }
+
+        $validator = Validator::make([
+            'debtor_name' => $storedDetails['name'] ?? null,
+            'debtor_iban' => $storedDetails['iban'] ?? null,
+            'execution_date' => $storedDetails['execution_date'] ?? null,
+        ], [
+            'debtor_name' => ['required', 'string', 'min:2', 'max:'.CharityPaymentReadiness::MAX_SEPA_PARTY_NAME_LENGTH],
+            'debtor_iban' => ['required', 'string', new ValidIban],
+            'execution_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
+
+        return $validator->fails() ? null : $validator->validated();
     }
 
     private function clearInvalidPaymentDebtorDetails(Request $request): RedirectResponse
