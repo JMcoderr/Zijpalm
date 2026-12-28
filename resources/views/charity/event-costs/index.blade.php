@@ -60,8 +60,8 @@
             <div class="space-y-1 rounded-lg border border-zinc-200 p-4 text-sm">
                 <h2 class="font-semibold">{{ $eventCost->event->title }}</h2>
                 <p>Bedrag: &euro; {{ number_format((float) $eventCost->amount, 2, ',', '.') }}</p>
-                <p>Geldig vanaf: {{ $eventCost->start_date->setTimezone($timezone)->format('d-m-Y H:i') }}</p>
-                <p>Geldig tot: {{ $eventCost->end_date?->setTimezone($timezone)->format('d-m-Y H:i') ?? 'Geen einddatum' }}</p>
+                <p>Geldig vanaf: {{ $eventCost->start_date->setTimezone($timezone)->format('d-m-Y') }}</p>
+                <p>Geldig tot: {{ $eventCost->end_date?->setTimezone($timezone)->format('d-m-Y') ?? 'Geen einddatum' }}</p>
                 @if ($eventCost->end_date === null)
                     <details>
                         <summary class="cursor-pointer">Periode afsluiten</summary>
