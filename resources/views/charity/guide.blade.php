@@ -7,7 +7,7 @@
             <h2 class="font-semibold text-zinc-900">Kort samengevat</h2>
             <p class="text-sm text-zinc-700">
                 Een medewerker dient een aanvraag in. Een beheerder controleert en beoordeelt die aanvraag.
-                Een superbeheerder maakt daarna, als dat nodig is, een betaalbestand voor de bank.
+                Een beheerder maakt daarna, als dat nodig is, een betaalbestand voor de bank.
                 De betaling zelf wordt altijd in de bankomgeving uitgevoerd.
             </p>
         </section>
@@ -63,7 +63,7 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">5. Leden beheren - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">5. Leden beheren</h2>
             <ul class="space-y-2 text-sm text-zinc-700">
                 <li>Voeg een lid handmatig toe of importeer het HR-Excelbestand (.xlsx). Het personeelsnummer staat in de kolom Mdw. Je kunt ook de ledenexport als sjabloon gebruiken: laat de kolomkoppen staan en laat alleen nieuwe leden met een uniek personeelsnummer in het bestand staan.</li>
                 <li>Voor een UTF-8-CSV gebruik je de kolommen <code>full_name,email,dob,years_of_service</code> en datums als <code>JJJJ-MM-DD</code>.</li>
@@ -74,7 +74,7 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
                 <li>1. Kies <strong>Type aanvragen</strong> in het menu. Voeg eerst een gelegenheid toe als die nog niet bestaat.</li>
                 <li>Stel bij een dienstjubileum de diensttijd in maanden in. Aanvragen kan van drie maanden voor tot drie maanden na het jubileum van de ontvanger. Vul daarom ook de datum indiensttreding van het lid in.</li>
@@ -100,7 +100,7 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">8. Een betaalbestand maken - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">8. Een betaalbestand maken</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
                 <li>1. Open <strong>Betaaloverzicht</strong> en controleer of alle goedgekeurde aanvragen compleet zijn.</li>
                 <li>2. Vul de naam en het IBAN van de betaler in en kies de gewenste uitvoeringsdatum. Sla deze gegevens op.</li>
@@ -116,8 +116,8 @@
         <section class="space-y-2 rounded-lg bg-zinc-50 p-4">
             <h2 class="font-semibold text-zinc-900">Mis je een knop?</h2>
             <p class="text-sm text-zinc-700">
-                Gewone beheerders kunnen aanvragen beoordelen en de deelnemerslink aanpassen.
-                Leden, gelegenheden, bedragen, beheerders en betalingen zijn alleen beschikbaar voor superbeheerders.
+                Beheerders hebben toegang tot aanvragen, instellingen, leden, gelegenheden, bedragen en betalingen.
+                Alleen superbeheerders kunnen beheerrechten toekennen of intrekken.
                 Vraag een superbeheerder als je extra rechten nodig hebt.
             </p>
         </section>

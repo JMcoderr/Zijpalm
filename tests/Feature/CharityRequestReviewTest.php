@@ -80,14 +80,12 @@ it('requires an active charity admin to open the review list', function () {
     Mail::assertNothingSent();
 });
 
-it('requires a current superadmin to open the payment overview', function () {
+it('requires a current charity admin to open the payment overview', function () {
     $this->get(route('charity.requests.payment-overview'))
         ->assertRedirect(route('charity.login'));
 
     $this->post(route('charity.requests.payment-details'))
         ->assertRedirect(route('charity.login'));
-
-    CharityAdmin::create(['employee' => 'admin@example.test']);
 
     $this->withSession(charityReviewSession())
         ->get(route('charity.requests.payment-overview'))
@@ -96,6 +94,9 @@ it('requires a current superadmin to open the payment overview', function () {
     $this->withSession(charityReviewSession())
         ->post(route('charity.requests.payment-details'))
         ->assertForbidden();
+
+    CharityAdmin::create(['employee' => 'admin@example.test']);
+    $this->get(route('charity.requests.payment-overview'))->assertOk();
 });
 
 it('shows only pending requests and keeps the review page out of caches', function () {
@@ -149,9 +150,10 @@ it('shows only role-appropriate links in the charity navigation', function () {
         ->assertSee(route('charity.requests.review'))
         ->assertSee(route('charity.guide'))
         ->assertSee(route('charity.settings'))
-        ->assertDontSee(route('charity.members.index'))
+        ->assertSee(route('charity.members.index'))
+        ->assertSee(route('charity.event-costs.index'))
         ->assertDontSee(route('charity.admins.index'))
-        ->assertDontSee(route('charity.requests.payment-overview'));
+        ->assertSee(route('charity.requests.payment-overview'));
 
     $superadmin = CharityAdmin::create(['employee' => 'super@example.test']);
     $superadmin->super = now();
@@ -167,7 +169,7 @@ it('shows only role-appropriate links in the charity navigation', function () {
         ->assertSee(route('charity.requests.payment-overview'));
 });
 
-it('shows only accepted payment details on a private uncached superadmin page', function () {
+it('shows only accepted payment details on a private uncached admin page', function () {
     $acceptedRequest = CharityRequest::create([
         'requester_email' => 'employee@example.test',
         'charity_member_id' => $this->member->id,
@@ -373,7 +375,7 @@ it('totals only accepted requests with complete positive payment details', funct
         ->assertSee('31,55');
 });
 
-it('stores validated debtor details encrypted in the superadmin session', function () {
+it('stores validated debtor details encrypted in the charity admin session', function () {
     $superadmin = CharityAdmin::create(['employee' => 'super@example.test']);
     $superadmin->super = now();
     $superadmin->save();
@@ -563,7 +565,7 @@ it('blocks exporting accepted requests when any payment details are incomplete',
         ->and($incompleteRequest->fresh()->charity_payment_batch_id)->toBeNull();
 });
 
-it('rejects expired payer details and keeps batch downloads superadmin-only', function () {
+it('rejects expired payer details and keeps batch downloads admin-only', function () {
     $superadmin = CharityAdmin::create(['employee' => 'super@example.test']);
     $superadmin->super = now();
     $superadmin->save();
@@ -600,9 +602,7 @@ it('rejects expired payer details and keeps batch downloads superadmin-only', fu
         'exported_at' => now(),
     ]);
 
-    CharityAdmin::create(['employee' => 'admin@example.test']);
-
-    $this->withSession(charityReviewSession())
+    $this->withSession(charityReviewSession('employee@example.test'))
         ->get(route('charity.requests.payment-batches.download', $batch))
         ->assertForbidden();
 
@@ -678,9 +678,7 @@ it('confirms an exported batch as paid and clears its bank details and XML', fun
         ->and($this->request->fresh()->status)->toBe(CharityRequestStatus::Paid);
 });
 
-it('does not let a regular charity admin confirm a payment batch', function () {
-    CharityAdmin::create(['employee' => 'admin@example.test']);
-
+it('does not let a requester confirm a payment batch', function () {
     $batch = CharityPaymentBatch::query()->create([
         'message_id' => 'ZPREGULARADMIN',
         'debtor_name' => 'Zijpalm Vereniging',
@@ -697,7 +695,7 @@ it('does not let a regular charity admin confirm a payment batch', function () {
         'status' => CharityRequestStatus::Exported,
     ])->save();
 
-    $this->withSession(charityReviewSession())
+    $this->withSession(charityReviewSession('employee@example.test'))
         ->post(route('charity.requests.payment-batches.confirm', $batch))
         ->assertForbidden();
 

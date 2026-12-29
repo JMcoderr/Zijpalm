@@ -97,7 +97,7 @@ it('keeps events and cost history when rolling back would remove data', function
     $this->assertModelExists($cost);
 });
 
-it('only lets Lief and Leed superadmins open the cost overview', function () {
+it('requires a Lief and Leed admin to open and change the cost overview', function () {
     config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
     $overview = route('charity.event-costs.index');
     $store = route('charity.event-costs.store');
@@ -106,10 +106,9 @@ it('only lets Lief and Leed superadmins open the cost overview', function () {
     $this->get($overview)->assertRedirect($login);
     $this->post($store)->assertRedirect($login);
 
-    $admin = CharityAdmin::create(['employee' => 'employee@example.test']);
     $this->withSession([
         'charity_magic' => [
-            'email' => $admin->employee,
+            'email' => 'employee@example.test',
             'expires_at' => now()->addHour()->timestamp,
         ],
     ])->get($overview)->assertForbidden();
@@ -117,7 +116,7 @@ it('only lets Lief and Leed superadmins open the cost overview', function () {
     $this->post($store)->assertForbidden();
     $this->get($login)->assertDontSee($overview);
 
-    $admin->forceFill(['super' => now()])->save();
+    CharityAdmin::create(['employee' => 'employee@example.test']);
 
     $this->get($login)->assertSee($overview);
     $this->get($overview)->assertOk()->assertSeeText('Er zijn nog geen bedragen ingesteld.');

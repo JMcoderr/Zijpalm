@@ -59,7 +59,7 @@ class CharityRequestController extends Controller
 
     public function paymentOverview(Request $request, CharityPaymentReadiness $paymentReadiness): Response
     {
-        // Bank details are only loaded for the superadmin-only payment overview.
+        // Load bank details only on the payment overview, not the review list.
         $acceptedRequests = CharityRequest::query()
             ->where('status', CharityRequestStatus::Accepted->value);
 

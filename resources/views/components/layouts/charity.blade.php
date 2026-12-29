@@ -60,13 +60,13 @@
                                     <flux:sidebar.item icon="inbox" :href="route('charity.requests.review')">Beoordelen</flux:sidebar.item>
                                     <flux:sidebar.item icon="book-open" :href="route('charity.guide')">Stap-voor-stap uitleg</flux:sidebar.item>
                                     <flux:sidebar.item icon="cog-6-tooth" :href="route('charity.settings')">Instellingen</flux:sidebar.item>
+                                    <flux:sidebar.item icon="banknotes" :href="route('charity.requests.payment-overview')">Betaaloverzicht</flux:sidebar.item>
+                                    <flux:sidebar.item icon="rectangle-stack" :href="route('charity.event-costs.index')">Type aanvragen</flux:sidebar.item>
+                                    <flux:sidebar.item icon="users" :href="route('charity.members.index')" :current="request()->routeIs('charity.members.*')">Leden</flux:sidebar.item>
                                 </flux:sidebar.group>
                             @endif
                             @if ($access?->hasSuperAccess())
                                 <flux:sidebar.group heading="Superbeheerder" class="mt-4">
-                                    <flux:sidebar.item icon="banknotes" :href="route('charity.requests.payment-overview')">Betaaloverzicht</flux:sidebar.item>
-                                    <flux:sidebar.item icon="rectangle-stack" :href="route('charity.event-costs.index')">Type aanvragen</flux:sidebar.item>
-                                    <flux:sidebar.item icon="users" :href="route('charity.members.index')" :current="request()->routeIs('charity.members.*')">Leden</flux:sidebar.item>
                                     <flux:sidebar.item icon="user-circle" :href="route('charity.admins.index')">Beheerders</flux:sidebar.item>
                                 </flux:sidebar.group>
                             @endif
