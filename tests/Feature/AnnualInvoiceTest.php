@@ -15,6 +15,29 @@ use Mollie\Laravel\Facades\Mollie;
 
 uses(RefreshDatabase::class);
 
+it('saves the default for later annual invoice rounds without sending invoices', function () {
+    Queue::fake();
+    $route = route('admin.users.updateAnnualInvoiceDefault');
+
+    $this->actingAs(User::factory()->create())->patch($route, ['default_amount' => '35.75'])
+        ->assertRedirect(route('home'));
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->patch($route, ['default_amount' => '35.75'])
+        ->assertRedirect(route('admin.users'))->assertSessionHasNoErrors();
+
+    $this->patch($route, ['default_amount' => '1.234'])
+        ->assertSessionHasErrors(['default_amount'], null, 'annualInvoiceDefault');
+
+    $html = $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.users'))->assertOk()->getContent();
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+
+    expect($document->getElementById('amount')->getAttribute('value'))->toBe('35.75');
+    Queue::assertNothingPushed();
+});
+
 it('keeps decimal amounts and valid years in the annual invoice form', function () {
     $html = $this->actingAs(User::factory()->admin()->create())
         ->withSession(['_old_input' => ['amount' => '42.50', 'year' => '2027']])

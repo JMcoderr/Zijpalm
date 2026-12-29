@@ -146,7 +146,22 @@ class AdminController extends Controller
 
         $charityMemberCount = CharityMember::query()->count();
 
-        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'charityMemberCount', 'deletedUsers', 'search'));
+        $annualInvoiceDefault = DB::table('annual_invoice_settings')->find(1)->default_amount;
+
+        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'charityMemberCount', 'deletedUsers', 'search', 'annualInvoiceDefault'));
+    }
+
+    public function updateAnnualInvoiceDefault(Request $request)
+    {
+        $data = $request->validateWithBag('annualInvoiceDefault', [
+            'default_amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99', 'decimal:0,2'],
+        ], [
+            'default_amount' => 'Vul een bedrag vanaf € 0,01 in met maximaal twee decimalen.',
+        ]);
+
+        DB::table('annual_invoice_settings')->where('id', 1)->update(['default_amount' => $data['default_amount']]);
+
+        return redirect()->route('admin.users')->with('success', 'Het standaardbedrag voor jaarfacturen is opgeslagen.');
     }
 
     public function previewAnnualInvoices(Request $request)
