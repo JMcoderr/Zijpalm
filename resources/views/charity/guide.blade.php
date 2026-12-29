@@ -84,7 +84,7 @@
                 <li>4. Verandert een bedrag? Voeg een nieuwe periode met de nieuwe startdatum toe, zodat eerdere aanvragen hun oorspronkelijke bedrag behouden.</li>
             </ol>
             <p class="text-sm text-zinc-700">
-                Alleen actieve gelegenheden en bedragen zijn beschikbaar bij nieuwe aanvragen.
+                Actieve bedragen verschijnen automatisch op de Lief &amp; Leed-pagina van Zijpalm en zijn beschikbaar bij nieuwe aanvragen.
             </p>
         </section>
 
