@@ -24,8 +24,10 @@ class CharityEventController extends Controller
     {
         $data = $request->validateWithBag('event', [
             'title' => ['required', 'string', 'max:255'],
+            'service_milestone_months' => ['nullable', 'integer', 'between:1,1200'],
         ], [
             'title.required' => 'Vul een naam in voor de gelegenheid.',
+            'service_milestone_months' => 'Vul een diensttijd tussen 1 en 1200 maanden in, of laat het veld leeg.',
         ]);
 
         try {

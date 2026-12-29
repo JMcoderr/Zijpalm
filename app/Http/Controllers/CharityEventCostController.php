@@ -25,7 +25,7 @@ class CharityEventCostController extends Controller
 
         return view('charity.event-costs.index', [
             'eventCosts' => $eventCosts,
-            'events' => CharityEvent::query()->orderBy('title')->get(['id', 'title']),
+            'events' => CharityEvent::query()->orderBy('title')->get(['id', 'title', 'service_milestone_months']),
             'timezone' => self::TIMEZONE,
         ]);
     }

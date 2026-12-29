@@ -12,6 +12,7 @@ use App\Rules\ValidIban;
 use App\Services\CharityPaymentReadiness;
 use App\Services\CharitySepaXmlBuilder;
 use App\Services\CharitySessionService;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
@@ -513,11 +514,25 @@ class CharityRequestController extends Controller
 
             $eventCost = CharityEventCost::query()
                 ->active()
+                ->with('event:id,service_milestone_months')
                 ->whereKey($data['charity_event_cost_id'])
                 ->first();
 
             if ($eventCost === null) {
                 $validator->errors()->add('charity_event_cost_id', 'Deze gelegenheid is niet meer actief.');
+            } elseif ($member !== null && $eventCost->event->service_milestone_months !== null) {
+                if ($member->years_of_service === null) {
+                    $validator->errors()->add('charity_event_cost_id', 'Er is geen datum indiensttreding bekend. Vraag de beheerder om die aan te vullen.');
+                } else {
+                    $timezone = 'Europe/Amsterdam';
+                    $milestone = CarbonImmutable::parse($member->years_of_service->toDateString(), $timezone)
+                        ->addMonthsNoOverflow($eventCost->event->service_milestone_months);
+                    $today = CarbonImmutable::today($timezone);
+
+                    if (! $today->betweenIncluded($milestone->subMonthsNoOverflow(3), $milestone->addMonthsNoOverflow(3))) {
+                        $validator->errors()->add('charity_event_cost_id', 'Je kunt een dienstjubileum aanvragen vanaf drie maanden ervoor tot drie maanden erna.');
+                    }
+                }
             }
 
             $memberEmail = $member?->email;

@@ -105,6 +105,39 @@ it('links an active charity session to the request page', function () {
         ->assertSee(route('charity.requests.create'));
 });
 
+it('checks the recipient service milestone in the Dutch calendar before storing a request', function (string $now, ?string $startDate, ?string $error) {
+    $this->travelTo(\Carbon\CarbonImmutable::parse($now, 'UTC'));
+    $event = CharityEvent::create(['title' => '25 jaar in dienst', 'service_milestone_months' => 300]);
+    $eventCost = $event->eventCosts()->create(['amount' => '25.00', 'start_date' => now()->subDay()]);
+    $member = CharityMember::create(['full_name' => 'Example Recipient', 'years_of_service' => $startDate]);
+
+    $response = $this->withSession([
+        'charity_magic' => ['email' => 'employee@example.test', 'expires_at' => now()->addHour()->timestamp],
+    ])->post(route('charity.requests.store'), [
+        'charity_member_id' => $member->id,
+        'charity_event_cost_id' => $eventCost->id,
+        'account_name' => 'Example Recipient',
+        'iban' => 'nl91 abna 0417 1643 00',
+    ]);
+
+    if ($error !== null) {
+        $response->assertSessionHasErrors(['charity_event_cost_id' => $error]);
+        $this->assertDatabaseCount('charity_requests', 0);
+    } else {
+        $response->assertRedirect(route('charity.requests.create'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('charity_requests', [
+            'charity_member_id' => $member->id,
+            'status' => CharityRequestStatus::Pending->value,
+        ]);
+    }
+})->with([
+    'one second before the window' => ['2025-12-30 22:59:59', '2001-03-31', 'Je kunt een dienstjubileum aanvragen vanaf drie maanden ervoor tot drie maanden erna.'],
+    'first Dutch day in the window' => ['2025-12-30 23:00:00', '2001-03-31', null],
+    'last Dutch day in a shorter month' => ['2026-06-30 21:59:59', '2001-03-31', null],
+    'one second after the window' => ['2026-06-30 22:00:00', '2001-03-31', 'Je kunt een dienstjubileum aanvragen vanaf drie maanden ervoor tot drie maanden erna.'],
+    'unknown start date' => ['2026-03-31 12:00:00', null, 'Er is geen datum indiensttreding bekend. Vraag de beheerder om die aan te vullen.'],
+]);
+
 it('stores a pending request using the verified session email', function () {
     $event = CharityEvent::create(['title' => 'Active occasion']);
     $eventCost = CharityEventCost::create([
