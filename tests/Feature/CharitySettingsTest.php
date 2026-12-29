@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CharityAdmin;
+use App\Models\CharityEvent;
 use App\Models\CharitySetting;
 use App\Models\Content;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,21 @@ function seedCharityPageContent(): void
         ]);
     }
 }
+
+it('shows only the current rates on the Zijpalm charity page', function () {
+    seedCharityPageContent();
+    $event = CharityEvent::create(['title' => 'Dienstjubileum']);
+    $changeover = now()->addDay()->startOfDay();
+    $event->eventCosts()->create(['amount' => '31.25', 'start_date' => now()->subDay(), 'end_date' => $changeover]);
+    $event->eventCosts()->create(['amount' => '47.50', 'start_date' => $changeover]);
+
+    $this->get(route('information.charity'))->assertOk()
+        ->assertSeeText('Dienstjubileum')->assertSeeText('31,25')->assertDontSeeText('47,50');
+
+    $this->travelTo($changeover);
+    $this->get(route('information.charity'))->assertOk()
+        ->assertSeeText('47,50')->assertDontSeeText('31,25');
+});
 
 it('lets a charity admin change the public participants link from settings', function () {
     CharityAdmin::create(['employee' => 'admin@example.test']);

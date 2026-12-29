@@ -186,11 +186,11 @@ class ActivityController extends Controller
             $hasQuantityInput = $quantityRaw !== null && $quantityRaw !== '';
             $hasUnitPriceInput = $unitPriceRaw !== null && $unitPriceRaw !== '';
 
-            $quantity = $hasQuantityInput ? max(0, (float) str_replace(',', '.', (string) $quantityRaw)) : 0.0;
+            $quantity = $hasQuantityInput ? max(0, (float) str_replace(',', '.', (string) $quantityRaw)) : null;
             $unitPrice = $hasUnitPriceInput ? formatPriceForDb((string) $unitPriceRaw) : 0.0;
 
             $hasDescription = $description !== '';
-            $isCompleteRow = $hasDescription && $hasQuantityInput && $hasUnitPriceInput;
+            $isCompleteRow = $hasDescription && $hasUnitPriceInput;
 
             // Persist only fully completed rows.
             if (!$isCompleteRow) {
@@ -201,7 +201,7 @@ class ActivityController extends Controller
                 'description' => $description,
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
-                'total' => round($quantity * $unitPrice, 2),
+                'total' => round(($quantity ?? 1) * $unitPrice, 2),
             ];
         }
 
@@ -388,15 +388,16 @@ class ActivityController extends Controller
     public function store(StoreActivityRequest $request){
         // Store all the request data in a temp variable
         $data = $request->all();
+        $isRecurring = $request->boolean('recurring');
         $manualFinanceEntries = $this->sanitizeManualFinanceEntries($data['manual_finance_entries'] ?? null);
         $manualBudget = $this->parseManualBudget($data['manual_budget'] ?? null);
 
         // Check if an activity is recurring, if not a start-date is required.
-        if(!isset($data['start-date']) && !isset($data['recurring'])) {
+        if(!isset($data['start-date']) && !$isRecurring) {
             return back()->withErrors(['start-date' => 'Een activiteit heeft een startdatum nodig.']);
         }
 
-        if(!isset($data['recurring'])) {
+        if(!$isRecurring) {
             // If either the end date or end time are missing
             if(!isset($data['end-date']) || !isset($data['end-time'])){
                 // If there is no end date, set to same as start date (start is always required)
@@ -414,7 +415,7 @@ class ActivityController extends Controller
         // Default type
         $type = ActivityType::OneDay;
         // Set type to Weekly if the activity is recurring
-        if(isset($data['recurring'])){
+        if($isRecurring){
             $type = ActivityType::Weekly;
         }
         // Set type to MultiDay if the start and end date are different
@@ -423,11 +424,9 @@ class ActivityController extends Controller
         }
 
         // Set start and end values.
-        if ($type === ActivityType::Weekly) {
-            $weekday = isset($data['recurring_weekday']) ? (int) $data['recurring_weekday'] : null;
-            $baseDate = $weekday ? now()->copy()->setISODate((int) now()->isoWeekYear(), (int) now()->isoWeek(), $weekday) : null;
-            $start = $baseDate ? $baseDate->copy()->startOfDay() : null;
-            $end = $baseDate ? $baseDate->copy()->endOfDay() : null;
+        if ($isRecurring) {
+            $start = $data['start-date'].' 00:00:00';
+            $end = $data['start-date'].' 23:59:59';
         } else {
             $start = isset($data['start-date']) ? $data['start-date'] . ' ' . $data['start-time'] : null;
             $end = isset($data['end-date']) ? $data['end-date'] . ' ' . $data['end-time'] : null;
@@ -436,6 +435,8 @@ class ActivityController extends Controller
         // Create a new Activity
         $activity = Activity::create([
             'type' => $type,
+            'recurrence_frequency' => $request->validated('recurrence_frequency'),
+            'recurrence_interval' => $request->validated('recurrence_interval'),
             'title' => $data['title'],
             'location' => $data['location'],
             'description' => decodeEditorData($data['description']),
@@ -451,8 +452,8 @@ class ActivityController extends Controller
             'whatsappUrl' => $data['whatsappUrl'],
             'start' => $start,
             'end' => $end,
-            'registrationStart' => $data['registrationStart'],
-            'registrationEnd' => $data['registrationEnd'],
+            'registrationStart' => $data['registrationStart'] ?? null,
+            'registrationEnd' => $data['registrationEnd'] ?? null,
             'cancellationEnd' => isset($data['noCancellation']) ? null : ($data['cancellationEnd'] ?? null),
             'free_organizer_count' => $data['free_organizer_count'],
             'manual_income_entries' => !empty($manualFinanceEntries) ? $manualFinanceEntries : null,
@@ -639,9 +640,11 @@ class ActivityController extends Controller
      */
     public function restore(Activity $activity)
     {
-        $type = $activity->start && $activity->end && !$activity->start->isSameDay($activity->end)
-            ? ActivityType::MultiDay
-            : ActivityType::OneDay;
+        $type = match (true) {
+            $activity->recurrence_frequency !== null => ActivityType::Weekly,
+            $activity->start && $activity->end && !$activity->start->isSameDay($activity->end) => ActivityType::MultiDay,
+            default => ActivityType::OneDay,
+        };
 
         $activity->update(['type' => $type]);
 
@@ -655,6 +658,7 @@ class ActivityController extends Controller
     public function update(UpdateActivityRequest $request, Activity $activity){
         // Collect data from request
         $data = $request->all();
+        $isRecurring = $request->boolean('recurring');
         $manualFinanceEntries = $this->sanitizeManualFinanceEntries($data['manual_finance_entries'] ?? null);
         $manualBudget = $this->parseManualBudget($data['manual_budget'] ?? null);
 
@@ -662,18 +666,16 @@ class ActivityController extends Controller
         $type = ActivityType::OneDay;
         if ($activity->type === ActivityType::Archived) {
             $type = ActivityType::Archived;
-        } elseif(isset($data['recurring'])){
+        } elseif($isRecurring){
             $type = ActivityType::Weekly;
         } elseif(isset($data['start-date'], $data['end-date']) && $data['start-date'] !== $data['end-date']){
             $type = ActivityType::MultiDay;
         }
 
         // Combine start and end values
-        if ($type === ActivityType::Weekly) {
-            $weekday = isset($data['recurring_weekday']) ? (int) $data['recurring_weekday'] : null;
-            $baseDate = $weekday ? now()->copy()->setISODate((int) now()->isoWeekYear(), (int) now()->isoWeek(), $weekday) : null;
-            $start = $baseDate ? $baseDate->copy()->startOfDay() : null;
-            $end = $baseDate ? $baseDate->copy()->endOfDay() : null;
+        if ($isRecurring) {
+            $start = $data['start-date'].' 00:00:00';
+            $end = $data['start-date'].' 23:59:59';
         } else {
             $start = isset($data['start-date']) ? $data['start-date'] . ' ' . ($data['start-time'] ?? '00:00') : null;
             $end = isset($data['end-date']) ? $data['end-date'] . ' ' . ($data['end-time'] ?? '23:59') : null;
@@ -682,6 +684,8 @@ class ActivityController extends Controller
         // Update activity
         $activity->update([
             'type' => $type,
+            'recurrence_frequency' => $request->validated('recurrence_frequency'),
+            'recurrence_interval' => $request->validated('recurrence_interval'),
             'title' => $data['title'] ?? $activity->title,
             'location' => $data['location'] ?? $activity->location,
             'description' => isset($data['description']) ? decodeEditorData($data['description']) : $activity->description,

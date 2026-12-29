@@ -4,7 +4,10 @@
 
 namespace App\Models;
 
+use App\ActivityRecurrence;
 use App\ActivityType;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use App\Mail\ActivityApplied;
 use App\Mail\ReserveUpgrade;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +50,8 @@ class Activity extends Model
         'cancellationEnd',
         'imagePath',
         'type',
+        'recurrence_frequency',
+        'recurrence_interval',
         'free_organizer_count',
         'manual_income_entries',
         'manual_expense_entries',
@@ -56,6 +61,8 @@ class Activity extends Model
     // How to cast fields
     protected $casts = [
         'type' => ActivityType::class,
+        'recurrence_frequency' => ActivityRecurrence::class,
+        'recurrence_interval' => 'integer',
         'organizer_user_ids' => 'array',
         'start' => 'datetime',
         'end' => 'datetime',
@@ -121,6 +128,27 @@ class Activity extends Model
         return $this->type === ActivityType::Cancelled;
     }
 
+    public function nextOccurrence(): ?CarbonImmutable
+    {
+        if ($this->type !== ActivityType::Weekly || $this->start === null) {
+            return null;
+        }
+
+        $today = CarbonImmutable::today('Europe/Amsterdam');
+        $start = CarbonImmutable::parse($this->start->toDateString(), $today->getTimezone());
+
+        return ($this->recurrence_frequency ?? ActivityRecurrence::Week)
+            ->nextDate($start, $today, $this->recurrence_interval ?? 1);
+    }
+
+    public function scopeOccursWeekly(Builder $query): Builder
+    {
+        return $query->where('type', ActivityType::Weekly)
+            ->where(fn (Builder $query) => $query->whereNull('recurrence_frequency')
+                ->orWhere(fn (Builder $query) => $query->where('recurrence_frequency', ActivityRecurrence::Week->value)
+                    ->where('recurrence_interval', 1)));
+    }
+
     /**
      * Get the activity's image
      */
@@ -128,7 +156,7 @@ class Activity extends Model
     {
         // Convert the stored path to a public URL so Blade can use it directly.
         return Attribute::make(
-            get: fn () => Storage::url($this->imagePath)
+            get: fn () => Storage::disk('public')->url($this->imagePath)
         );
     }
 
@@ -436,6 +464,7 @@ class Activity extends Model
     {
         // Create an Excel file with the applications for the given activity
         $applications = $this->applications;
+        $questions = $this->questions->sortBy('id')->values();
         // Activive applications
         // $activeApplications = $applications->where('status', ApplicationStatus::Active);
         $activeApplications = $applications->whereIn('status', [
@@ -502,7 +531,7 @@ class Activity extends Model
             // Sort the questions by id to ensure the order is correct
             // This is done to make sure the answers are in the same order as the questions
             $col = 8;
-            foreach ($this->questions->sortBy('id') as $question) {
+            foreach ($questions as $question) {
                 $sheet->setCellValueExplicit([$col, 2], $question->query, DataType::TYPE_STRING);
                 $col++;
             }
@@ -548,15 +577,9 @@ class Activity extends Model
                     $sheet->setCellValue($paidAmountCoordinate, '');
                 }
 
-                // Prefer answers by question ID, but keep a positional fallback for legacy rows.
                 $answersByQuestionId = $application->answers->keyBy('question_id');
-                $answersByPosition = $application->answers->values();
-                foreach ($this->questions->sortBy('id')->values() as $index => $question) {
+                foreach ($questions as $index => $question) {
                     $answer = $answersByQuestionId->get($question->id)?->answer;
-
-                    if (($answer === null || $answer === '') && isset($answersByPosition[$index])) {
-                        $answer = $answersByPosition[$index]?->answer;
-                    }
 
                     $sheet->setCellValueExplicit([8 + $index, $row], $answer ?? '', DataType::TYPE_STRING);
                 }

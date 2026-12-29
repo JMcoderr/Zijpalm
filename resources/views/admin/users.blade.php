@@ -3,7 +3,7 @@
                 x-data="{
                     importEmployees: {{$errors->importEmployees->any() ? 'true' : 'false'}},
                     importMembers: {{$errors->importMembers->any() ? 'true' : 'false'}},
-                    annualInvoice: {{$errors->annualInvoice->any() ? 'true' : 'false'}}
+                    annualInvoice: {{($errors->annualInvoice->any() || $errors->annualInvoiceDefault->any()) ? 'true' : 'false'}}
                 }"
                 x-init="$watch('importEmployees', v => document.body.classList.toggle('overflow-hidden', v));
                         $watch('importMembers', v => document.body.classList.toggle('overflow-hidden', v));
@@ -28,6 +28,8 @@
                 </div>
                 <div class="font-bold border-e-2 border-[rgba(0,0,0,0.55)] px-4 py-2">{{ __('Beheerders') }}</div>
                 <div class="font-bold px-4 py-2">{{$admins}}</div>
+                <div class="font-bold border-e-2 border-[rgba(0,0,0,0.55)] px-4 py-2">{{ __('Lief & Leed-leden') }}</div>
+                <div class="font-bold px-4 py-2">{{ $charityMemberCount }}</div>
             </div>
 
             {{-- Search the whole member list by name --}}
@@ -71,10 +73,18 @@
                         @foreach ($errors->annualInvoice->all() as $error)
                             <p class="text-sm text-red-700" role="alert">{{ $error }}</p>
                         @endforeach
-                        <label for="amount" class="text-sm font-semibold">Standaardbedrag per factuur (&euro;)</label>
-                        <input type="number" id="amount" name="amount" min="0.01" step="0.01" value="{{ old('amount', '24') }}" class="rounded-md border border-zinc-300 px-3 py-2" required>
-                        <x-input-field type="number" id="year" name="year" label="Factuurjaar" min="2000" max="2100" value="{{ now()->year }}" required />
+                        <x-input-field type="number" id="amount" name="amount" label="Bedrag voor deze factuurronde (€)" min="0.01" step="0.01" :value="$annualInvoiceDefault" background="bg-white" required />
+                        <x-input-field type="number" id="year" name="year" label="Factuurjaar" min="2000" max="2100" :value="now()->year" background="bg-white" required />
                         <x-zijpalm-button type="submit" form="annual-invoice-form" label="Bekijk facturen" variant="obvious" center="horizontal"/>
+                    </form>
+                    <form id="annual-invoice-default-form" method="POST" action="{{ route('admin.users.updateAnnualInvoiceDefault') }}" class="flex flex-col gap-3">
+                        @csrf
+                        @method('PATCH')
+                        @error('default_amount', 'annualInvoiceDefault')
+                            <p class="text-sm text-red-700" role="alert">{{ $message }}</p>
+                        @enderror
+                        <x-input-field type="number" id="default_amount" name="default_amount" label="Standaardbedrag voor volgende rondes (€)" min="0.01" max="99999999.99" step="0.01" :value="$annualInvoiceDefault" background="bg-white" required />
+                        <x-zijpalm-button type="submit" form="annual-invoice-default-form" label="Standaardbedrag opslaan" variant="default" center="horizontal"/>
                     </form>
                 </x-zijpalm-modal>
                 <x-zijpalm-button class="ml-2" type="action" variant="default" label="Jaarfacturen" x-on:click="annualInvoice = true" />

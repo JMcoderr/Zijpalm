@@ -17,6 +17,7 @@ use App\Mail\ActivityReminder;
 use App\Mail\NotifyAllMembers;
 use App\Mail\NotifyNewEmployees;
 use App\Models\Activity;
+use App\Models\CharityMember;
 use App\Models\Content;
 use App\Models\Order;
 use App\Models\Payment;
@@ -143,7 +144,24 @@ class AdminController extends Controller
             'Ereleden' => User::getByType(UserType::EreLid)->notSoftDeleted()->count(),
         ];
 
-        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'deletedUsers', 'search'));
+        $charityMemberCount = CharityMember::query()->count();
+
+        $annualInvoiceDefault = DB::table('annual_invoice_settings')->find(1)->default_amount;
+
+        return view('admin.users', compact('userGroups', 'userCounts', 'admins', 'charityMemberCount', 'deletedUsers', 'search', 'annualInvoiceDefault'));
+    }
+
+    public function updateAnnualInvoiceDefault(Request $request)
+    {
+        $data = $request->validateWithBag('annualInvoiceDefault', [
+            'default_amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99', 'decimal:0,2'],
+        ], [
+            'default_amount' => 'Vul een bedrag vanaf € 0,01 in met maximaal twee decimalen.',
+        ]);
+
+        DB::table('annual_invoice_settings')->where('id', 1)->update(['default_amount' => $data['default_amount']]);
+
+        return redirect()->route('admin.users')->with('success', 'Het standaardbedrag voor jaarfacturen is opgeslagen.');
     }
 
     public function previewAnnualInvoices(Request $request)
@@ -157,7 +175,7 @@ class AdminController extends Controller
             'amount' => $data['amount'],
             'year' => $data['year'],
             'users' => $this->annualInvoiceRecipients()->orderBy('firstName')->get(),
-            'weeklyActivities' => Activity::query()->where('type', ActivityType::Weekly)->orderBy('title')->get(['id', 'title']),
+            'weeklyActivities' => Activity::query()->occursWeekly()->orderBy('title')->get(['id', 'title']),
         ]);
     }
 
@@ -205,7 +223,7 @@ class AdminController extends Controller
         $rates = $data['activity_rates'] ?? [];
         $activityIds = collect($selections)->flatten()->unique()->values();
         $activities = $activityIds->isEmpty() ? collect() : Activity::query()
-            ->where('type', ActivityType::Weekly)->whereKey($activityIds->all())->pluck('title', 'id');
+            ->occursWeekly()->whereKey($activityIds->all())->pluck('title', 'id');
 
         foreach ($activityIds as $id) {
             if (! isset($activities[$id], $rates[$id])) {

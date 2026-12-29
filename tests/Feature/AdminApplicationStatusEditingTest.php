@@ -509,9 +509,14 @@ it('charges only the outstanding amount when a partially paid reserve is promote
     $client->paymentLinks = $endpoint;
     Mollie::shouldReceive('api')->twice()->andReturn($client);
 
-    $mail = new ReserveUpgrade($this->application->fresh());
-    $mail->content();
+    Content::where('name', 'email-reserve-upgrade')->update(['title' => 'Er is nog een een plekje vrijgekomen voor:']);
+    getFromCache('email-reserve-upgrade');
+    $migration = require database_path('migrations/2026_12_28_150000_correct_reserve_upgrade_mail_title.php');
+    $migration->up();
 
+    $mail = new ReserveUpgrade($this->application->fresh());
+    $payload = json_decode($mail->content()->with['jsonBody'], true, flags: JSON_THROW_ON_ERROR);
+    expect($payload['subject'])->toBe('Er is nog een plekje vrijgekomen voor: ' . $this->activity->title . ' #Z');
     expect($mail->totalCost)->toBe(7.0)
         ->and($this->application->payments()->where('mollieId', 'pl_remaining')->firstOrFail()->getPrice())
         ->toEqual(7);

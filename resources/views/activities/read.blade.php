@@ -181,12 +181,11 @@
                                 {{-- Start and end dates/times --}}
                                 <div class="flex flex-col">
                                     @if($activity->type === App\ActivityType::Weekly)
-                                        <span class="text-lg font-bold">Dag van de week</span>
-                                        @php
-                                            $dayNames = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-                                            $dayIndex = ($activity->start?->dayOfWeekIso ?? 1) - 1;
-                                        @endphp
-                                        <span>{{ ucfirst($dayNames[$dayIndex] ?? '') }}</span>
+                                        <span class="text-lg font-bold">Herhaling</span>
+                                        <span>{{ ($activity->recurrence_frequency ?? \App\ActivityRecurrence::Week)->label($activity->recurrence_interval ?? 1) }}</span>
+                                        @if($nextDate = $activity->nextOccurrence())
+                                            <span>Volgende datum: {{ $nextDate->locale('nl')->isoFormat('dddd D MMMM YYYY') }}</span>
+                                        @endif
                                     @else
                                         <span class="text-lg font-bold">Datum</span>
                                         <span>
@@ -724,10 +723,9 @@
                     $manualFinanceEntries = collect($activity->manual_income_entries ?? [])->filter(function ($entry) {
                         $description = trim((string) ($entry['description'] ?? ''));
                         $hasDescription = $description !== '';
-                        $hasQuantity = array_key_exists('quantity', $entry) && $entry['quantity'] !== null && $entry['quantity'] !== '';
                         $hasUnitPrice = array_key_exists('unit_price', $entry) && $entry['unit_price'] !== null && $entry['unit_price'] !== '';
 
-                        return $hasDescription && $hasQuantity && $hasUnitPrice;
+                        return $hasDescription && $hasUnitPrice;
                     })->values();
                     $hasManualFinance = $manualFinanceEntries->isNotEmpty();
                     $manualFinanceTotal = $manualFinanceEntries->sum(fn ($entry) => (float) ($entry['total'] ?? 0));
@@ -760,8 +758,14 @@
                                         @foreach($manualFinanceEntries as $entry)
                                             <tr class="hover:bg-[rgba(0,0,0,0.05)]">
                                                 <td class="p-2 font-semibold">{{ ($entry['description'] ?? '') !== '' ? $entry['description'] : 'Zonder omschrijving' }}</td>
-                                                <td class="p-2 text-right">{{ $entry['quantity'] ?? 0 }}</td>
-                                                <td class="p-2 text-right">€{{ number_format((float) $entry['unit_price'], 2, ',', '.') }}</td>
+                                                <td class="p-2 text-right">{{ $entry['quantity'] ?? '-' }}</td>
+                                                <td class="p-2 text-right">
+                                                    @if(isset($entry['quantity']))
+                                                        €{{ number_format((float) $entry['unit_price'], 2, ',', '.') }}
+                                                    @else
+                                                        -
+                                                    @endif
+                                                </td>
                                                 <td class="p-2 text-right font-bold">{{ formatPrice((float) ($entry['total'] ?? 0)) }}</td>
                                             </tr>
                                         @endforeach

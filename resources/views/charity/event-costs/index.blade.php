@@ -1,4 +1,4 @@
-<x-layouts.auth>
+<x-layouts.auth.card wide>
     <div class="space-y-6">
         <x-auth-header
             :title="__('Bedragen per gelegenheid')"
@@ -12,9 +12,14 @@
             @error('title', 'event')
                 <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
             @enderror
+            @error('service_milestone_months', 'event')
+                <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
+            @enderror
+            <p class="text-sm text-zinc-600">Stel alleen bij een dienstjubileum het aantal maanden in: 150 voor 12,5 jaar, 300 voor 25 jaar of 480 voor 40 jaar.</p>
             <form method="POST" action="{{ route('charity.events.store') }}" class="space-y-2">
                 @csrf
                 <flux:input name="title" label="Naam van de nieuwe gelegenheid" maxlength="255" required />
+                <flux:input name="service_milestone_months" label="Diensttijd in maanden (optioneel)" type="number" min="1" max="1200" />
                 <flux:button type="submit" variant="filled">Gelegenheid toevoegen</flux:button>
             </form>
 
@@ -25,7 +30,8 @@
                         @csrf
                         @method('PATCH')
                         <flux:input name="title" label="Naam" maxlength="255" :value="$event->title" required />
-                        <flux:button type="submit" variant="filled">Naam opslaan</flux:button>
+                        <flux:input name="service_milestone_months" label="Diensttijd in maanden (optioneel)" type="number" min="1" max="1200" :value="$event->service_milestone_months" />
+                        <flux:button type="submit" variant="filled">Gelegenheid opslaan</flux:button>
                     </form>
                 </details>
             @endforeach
@@ -51,32 +57,33 @@
         @else
             <p class="text-sm text-zinc-600">Er zijn nog geen gelegenheden. Je kunt daarom nog geen bedrag toevoegen.</p>
         @endif
-
         @error('closing_date', 'closePeriod')
             <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
         @enderror
 
-        @forelse ($eventCosts as $eventCost)
-            <div class="space-y-1 rounded-lg border border-zinc-200 p-4 text-sm">
-                <h2 class="font-semibold">{{ $eventCost->event->title }}</h2>
-                <p>Bedrag: &euro; {{ number_format((float) $eventCost->amount, 2, ',', '.') }}</p>
-                <p>Geldig vanaf: {{ $eventCost->start_date->setTimezone($timezone)->format('d-m-Y H:i') }}</p>
-                <p>Geldig tot: {{ $eventCost->end_date?->setTimezone($timezone)->format('d-m-Y H:i') ?? 'Geen einddatum' }}</p>
-                @if ($eventCost->end_date === null)
-                    <details>
-                        <summary class="cursor-pointer">Periode afsluiten</summary>
-                        <form method="POST" action="{{ route('charity.event-costs.close', $eventCost) }}" class="space-y-2 py-2">
-                            @csrf
-                            @method('PATCH')
-                            <flux:input name="closing_date" label="Geldig tot (niet inbegrepen)" type="date" required />
-                            <flux:button type="submit" variant="filled">Einddatum instellen</flux:button>
-                        </form>
-                    </details>
-                @endif
-            </div>
-        @empty
-            <p class="text-sm text-zinc-600">Er zijn nog geen bedragen ingesteld.</p>
-        @endforelse
+        <div class="grid gap-3 md:grid-cols-2">
+            @forelse ($eventCosts as $eventCost)
+                <div class="space-y-1 rounded-lg border border-zinc-200 p-4 text-sm">
+                    <h2 class="font-semibold">{{ $eventCost->event->title }}</h2>
+                    <p>Bedrag: &euro; {{ number_format((float) $eventCost->amount, 2, ',', '.') }}</p>
+                    <p>Geldig vanaf: {{ $eventCost->start_date->setTimezone($timezone)->format('d-m-Y') }}</p>
+                    <p>Geldig tot: {{ $eventCost->end_date?->setTimezone($timezone)->format('d-m-Y') ?? 'Geen einddatum' }}</p>
+                    @if ($eventCost->end_date === null)
+                        <details>
+                            <summary class="cursor-pointer">Periode afsluiten</summary>
+                            <form method="POST" action="{{ route('charity.event-costs.close', $eventCost) }}" class="space-y-2 py-2">
+                                @csrf
+                                @method('PATCH')
+                                <flux:input name="closing_date" label="Geldig tot (niet inbegrepen)" type="date" required />
+                                <flux:button type="submit" variant="filled">Einddatum instellen</flux:button>
+                            </form>
+                        </details>
+                    @endif
+                </div>
+            @empty
+                <p class="text-sm text-zinc-600">Er zijn nog geen bedragen ingesteld.</p>
+            @endforelse
+        </div>
 
         {{ $eventCosts->links() }}
 
@@ -84,4 +91,4 @@
             Terug naar Lief &amp; Leed
         </flux:button>
     </div>
-</x-layouts.auth>
+</x-layouts.auth.card>

@@ -24,6 +24,10 @@
             <p class="rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">
                 De betalergegevens zijn tijdelijk voor deze sessie opgeslagen.
             </p>
+        @elseif ($hasInvalidPaymentDebtorDetails)
+            <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                De opgeslagen betalergegevens zijn niet meer geldig. Vul ze opnieuw in en sla ze op voordat je een SEPA-bestand downloadt.
+            </p>
         @endif
 
         <form method="post" action="{{ route('charity.requests.payment-details') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
@@ -120,6 +124,9 @@
         @if ($acceptedRequestCount > 0)
             <form method="post" action="{{ route('charity.requests.payment-export') }}">
                 @csrf
+                @if (! $hasPaymentDebtorDetails && ! $hasInvalidPaymentDebtorDetails)
+                    <p class="mb-2 text-sm text-zinc-700">Sla eerst de betalergegevens en de uitvoeringsdatum op om de download vrij te geven.</p>
+                @endif
                 <button
                     type="submit"
                     @disabled(! $hasPaymentDebtorDetails || $requestsWithIncompletePaymentDetailsCount > 0)
@@ -128,6 +135,8 @@
                     Download SEPA XML
                 </button>
             </form>
+        @else
+            <p class="text-sm text-zinc-700">Er staan geen goedgekeurde aanvragen klaar voor een nieuwe SEPA-export.</p>
         @endif
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4" aria-labelledby="payment-batches-title">
@@ -228,8 +237,14 @@
         >
             Terug naar Lief & Leed
         </a>
-        <flux:button :href="route('charity.requests.payment-report')" class="w-full">
-            Betaalde aanvragen exporteren
-        </flux:button>
+        <form method="get" action="{{ route('charity.requests.payment-report') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
+            <h2 class="font-semibold text-zinc-900">Betaalde aanvragen exporteren</h2>
+            <p class="text-sm text-zinc-700">Filter op betaaldatum. Laat beide datums leeg om alles te exporteren.</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <flux:input type="date" name="paid_from" label="Betaald vanaf" :value="old('paid_from')" />
+                <flux:input type="date" name="paid_through" label="Betaald tot en met" :value="old('paid_through')" />
+            </div>
+            <flux:button type="submit" class="w-full">Download Excel</flux:button>
+        </form>
     </div>
 </x-layouts.auth>

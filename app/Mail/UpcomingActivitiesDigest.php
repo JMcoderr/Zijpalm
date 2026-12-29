@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\Activity;
 use App\Models\Content as ContentModel;
+use App\Support\ConfiguredSiteUrl;
 use BumpCore\EditorPhp\EditorPhp;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -11,6 +12,7 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class UpcomingActivitiesDigest extends Mailable
@@ -87,7 +89,9 @@ class UpcomingActivitiesDigest extends Mailable
                 }
             }
             
-        $introHtml = $this->sanitizeIntroHtml($this->normalizeIntroLinks($this->plainTextLinks($introHtml)));
+        $introHtml = $this->sanitizeIntroHtml($this->plainTextLinks($introHtml));
+        $urls = ConfiguredSiteUrl::generator();
+        $plainAddress = static fn (string $url): string => Str::after($url, '://');
         try {
             $renderedContent = view('mail.upcoming-activities-digest', [
                 'user' => null,
@@ -95,6 +99,8 @@ class UpcomingActivitiesDigest extends Mailable
                 'activities' => $upcomingActivities,
                 'runningActivities' => $this->runningActivities,
                 'products' => $this->products,
+                'urls' => $urls,
+                'plainAddress' => $plainAddress,
                 'batch_size' => $this->validatedData['batch_size'],
                 'delay' => $this->validatedData['delay'],
             ])->render();
@@ -112,7 +118,7 @@ class UpcomingActivitiesDigest extends Mailable
 
                 foreach ($this->runningActivities as $activity) {
                     $renderedContent .= '<li><strong>' . e($activity->title) . '</strong><br>';
-                    $renderedContent .= 'zijpalm.nl/activiteiten/' . e((string) $activity->id) . '</li>';
+                    $renderedContent .= e($plainAddress($urls->route('activity.show', $activity))) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
@@ -129,7 +135,7 @@ class UpcomingActivitiesDigest extends Mailable
                         $renderedContent .= ' - ' . e($activity->location);
                     }
 
-                    $renderedContent .= '<br>zijpalm.nl/activiteiten/' . e((string) $activity->id) . '</li>';
+                    $renderedContent .= '<br>' . e($plainAddress($urls->route('activity.show', $activity))) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
@@ -140,7 +146,7 @@ class UpcomingActivitiesDigest extends Mailable
 
                 foreach ($this->products as $product) {
                     $renderedContent .= '<li><strong>' . e($product->name) . '</strong><br>';
-                    $renderedContent .= 'zijpalm.nl/shop/' . e((string) $product->id) . '</li>';
+                    $renderedContent .= e($plainAddress($urls->route('product.show', $product))) . '</li>';
                 }
 
                 $renderedContent .= '</ul>';
@@ -184,28 +190,6 @@ class UpcomingActivitiesDigest extends Mailable
         return [];
     }
 
-    private function normalizeIntroLinks(string $html): string
-    {
-        return preg_replace_callback(
-            '/href\s*=\s*(["\'])(.*?)\1/i',
-            function (array $matches) {
-                $quote = $matches[1];
-                $href = trim($matches[2]);
-
-                if ($href === '') {
-                    return 'href=' . $quote . $href . $quote;
-                }
-
-                if (str_starts_with($href, 'www.')) {
-                    $href = 'https://' . $href;
-                }
-
-                return 'href=' . $quote . e($href) . $quote;
-            },
-            $html
-        ) ?? $html;
-    }
-
     private function sanitizeIntroHtml(string $html): string
     {
         $sanitized = $html;
@@ -218,19 +202,19 @@ class UpcomingActivitiesDigest extends Mailable
         $sanitized = str_replace(["\xC2\xA0", '&nbsp;'], ' ', $sanitized);
         $sanitized = preg_replace('/(<p>\s*<\/p>\s*){2,}/i', '<p></p>', $sanitized) ?? $sanitized;
 
-        return $sanitized;
+        return preg_replace('~\bhttps?://(?=[a-z0-9])~i', '', $sanitized) ?? $sanitized;
     }
 
     private function plainTextLinks(string $html): string
     {
         return preg_replace_callback(
-            '/<a\s+[^>]*href=("|\")(.*?)(\1)[^>]*>(.*?)<\/a>/is',
-            function (array $matches) {
+            '/<a\s+[^>]*\bhref\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is',
+            static function (array $matches): string {
                 $href = trim(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                $label = trim(strip_tags(html_entity_decode($matches[4], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                $label = trim(strip_tags(html_entity_decode($matches[3], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
-                if ($href === '') {
-                    return $label;
+                if (! preg_match('~\Ahttps?://~i', $href)) {
+                    return e($label);
                 }
 
                 if ($label === '' || $label === $href) {

@@ -107,7 +107,7 @@
 
     // If the type is a number, don't go under 0 (it doesn't make sense, ever.)
     if($type === 'number'){
-        $min = 0;
+        $min ??= 0;
     }
 
     // Sort options, options without price alphabetically first, options with price alphabetically after
@@ -165,6 +165,7 @@
             'pattern' => $pattern,
             'min' => $min,
             'max' => $max,
+            'step' => $step,
             'required' => $required,
             'price' => $price,
             'action' => $action,

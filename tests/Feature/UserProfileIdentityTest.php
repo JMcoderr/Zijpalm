@@ -135,6 +135,10 @@ it('lets admins set an intern end date without blocking password setup before th
 
     $intern = User::query()->where('email', $details['email'])->sole();
     expect($intern->deleted_at->eq($endsAt))->toBeTrue();
+    $this->get(route('user.edit', $intern))
+        ->assertOk()
+        ->assertSeeText('Einddatum lidmaatschap')
+        ->assertSee('value="'.$endsAt->toDateString().'"', false);
     $resetLink = Notification::sent($intern, CustomResetPassword::class)->sole();
 
     Livewire::test(ResetPassword::class, ['token' => $resetLink->token])

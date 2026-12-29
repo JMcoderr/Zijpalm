@@ -11,7 +11,7 @@
     $idea = $sections->get('homepage-activity-idea');
 @endphp
 
-<x-page-wrapper page="Home">
+<x-page-wrapper page="Home" class="md:min-h-[calc(100vh_-_6rem)] lg:min-h-[calc(100vh_-_7rem)]">
     {{-- Show global status or password-reset fallback --}}
     <div class="max-w-3xl mx-auto mt-4">
         <x-auth-session-status :status="session('status') ?? (request()->query('reset') ? __('Uw wachtwoord is succesvol gereset. U kunt nu inloggen.') : null)" />
@@ -40,8 +40,7 @@
         @endguest
     </div>
 
-    {{-- Spacer with smoothened transition --}}
-    <div class="transition-all duration-1000 md:h-full h-0"></div>
+    <div aria-hidden="true" class="h-0 md:flex-1"></div>
 
     {{-- Middle div / Introduction, description --}}
     @if($info)

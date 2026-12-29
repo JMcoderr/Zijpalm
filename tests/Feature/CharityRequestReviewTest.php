@@ -560,6 +560,18 @@ it('rejects expired payer details and keeps batch downloads superadmin-only', fu
     $superadmin->save();
     $this->request->forceFill(['status' => CharityRequestStatus::Accepted])->save();
 
+    $this->withSession(charityReviewSession('super@example.test'))
+        ->get(route('charity.requests.payment-overview'))
+        ->assertOk()
+        ->assertSeeText('Sla eerst de betalergegevens en de uitvoeringsdatum op');
+
+    $this->withSession(charitySuperadminPaymentSession(now()->subDay()->toDateString()))
+        ->get(route('charity.requests.payment-overview'))
+        ->assertOk()
+        ->assertViewHas('hasPaymentDebtorDetails', false)
+        ->assertSeeText('De opgeslagen betalergegevens zijn niet meer geldig.')
+        ->assertDontSeeText('De betalergegevens zijn tijdelijk voor deze sessie opgeslagen.');
+
     $this->from(route('charity.requests.payment-overview'))
         ->withSession(charitySuperadminPaymentSession(now()->subDay()->toDateString()))
         ->post(route('charity.requests.payment-export'))

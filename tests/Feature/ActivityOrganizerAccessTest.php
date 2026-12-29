@@ -1,5 +1,7 @@
 <?php
 
+use App\ActivityRecurrence;
+use App\ActivityType;
 use App\ApplicationStatus;
 use App\Models\Activity;
 use App\Models\Application;
@@ -8,8 +10,11 @@ use App\Models\Payment;
 use App\Models\User;
 use App\PaymentStatus;
 use App\UserType;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -62,6 +67,86 @@ it('preserves assigned accounts when an older admin form omits the selection', f
     expect($this->activity->fresh()->organizer_user_ids)->toBe([$this->organizer->id]);
 });
 
+it('loads the activity photo from public storage after replacing it and after editing without a file', function () {
+    config(['filesystems.default' => 'local']);
+    $disk = Storage::fake('public', ['url' => 'https://test.example.test/storage']);
+    $date = now()->addWeek()->toDateString();
+    $data = ['_method' => 'PUT', 'start-date' => $date, 'end-date' => $date];
+    $update = route('activity.update', $this->activity);
+    $edit = route('activity.edit', $this->activity);
+
+    $this->actingAs($this->admin)->post($update, $data + [
+        'image-upload' => UploadedFile::fake()->image('activity.png', 10, 10),
+    ])->assertSessionHasNoErrors()->assertRedirect(route('activity.show', $this->activity));
+
+    $path = $this->activity->fresh()->imagePath;
+    $disk->assertExists($path);
+    $expectedImage = 'src="https://test.example.test/storage/'.$path.'"';
+    $this->get($edit)->assertOk()->assertSee($expectedImage, false);
+
+    $this->post($update, $data + ['title' => 'Bijgewerkte activiteit'])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    expect($this->activity->fresh()->imagePath)->toBe($path);
+    $this->get($edit)->assertOk()->assertSee($expectedImage, false);
+});
+
+it('saves a schedule and shows its next date without opening registrations', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-02-01 12:00', 'Europe/Amsterdam'));
+    Storage::fake('public');
+    $this->actingAs($this->admin)->post(route('activity.store'), [
+        'title' => 'Jaarlijkse ledenvergadering', 'location' => 'Almere', 'organizer' => 'Bestuur',
+        'description' => json_encode(['blocks' => []]),
+        'image-upload' => UploadedFile::fake()->image('activity.png', 10, 10),
+        'maxParticipants' => 10, 'maxGuests' => 0, 'price' => '0.00',
+        'whatsappUrl' => null, 'free_organizer_count' => 0,
+        'recurring' => 'on', 'start-date' => '2026-01-31',
+        'recurrence_frequency' => 'year', 'recurrence_interval' => 1,
+    ])->assertSessionHasNoErrors();
+    $saved = Activity::where('title', 'Jaarlijkse ledenvergadering')->sole();
+    expect($saved->nextOccurrence()->toDateString())->toBe('2027-01-31');
+
+    $update = route('activity.update', $saved);
+    $data = ['recurring' => 'on', 'start-date' => '2026-01-31', 'recurrence_frequency' => 'month'];
+
+    $this->put($update, $data + ['recurrence_interval' => 0])
+        ->assertSessionHasErrors('recurrence_interval');
+    $this->put($update, $data + ['recurrence_interval' => 1])
+        ->assertRedirect(route('activity.show', $saved))->assertSessionHasNoErrors();
+
+    $activity = $saved->fresh();
+    expect($activity->type)->toBe(ActivityType::Weekly)
+        ->and($activity->start->toDateString())->toBe('2026-01-31')
+        ->and($activity->recurrence_frequency)->toBe(ActivityRecurrence::Month);
+    $this->get(route('activity.edit', $activity))->assertOk()->assertSee('value="month" selected', false);
+    $this->get(route('activity.show', $activity))->assertOk()->assertSeeText('zaterdag 28 februari 2026');
+    $this->get(route('activity.index'))->assertOk()->assertSeeText('zaterdag 28 februari 2026');
+
+    $this->actingAs($this->organizer)->post(route('application.store', $activity), [
+        'email' => $this->organizer->email,
+        'phone' => '0612345678',
+    ])->assertRedirect(route('activity.show', $activity))->assertSessionHas('error');
+    expect($activity->applications()->count())->toBe(0);
+
+    $this->actingAs($this->admin)->put($update, [
+        'recurring' => '0', 'start-date' => '2026-02-28', 'end-date' => '2026-02-28',
+        'recurrence_frequency' => 'month', 'recurrence_interval' => 1,
+    ])->assertSessionHasNoErrors();
+    expect($activity->fresh()->type)->toBe(ActivityType::OneDay)
+        ->and($activity->fresh()->recurrence_frequency)->toBeNull();
+});
+
+it('calculates the next date from the first date in the series', function (ActivityRecurrence $frequency, int $interval, string $start, string $today, string $expected) {
+    expect($frequency->nextDate(CarbonImmutable::parse($start), CarbonImmutable::parse($today), $interval)->toDateString())
+        ->toBe($expected);
+})->with([
+    'every three days with today included' => [ActivityRecurrence::Day, 3, '2026-12-27', '2026-12-30', '2026-12-30'],
+    'every two weeks' => [ActivityRecurrence::Week, 2, '2026-12-21', '2026-12-29', '2027-01-04'],
+    'monthly without drift after February' => [ActivityRecurrence::Month, 1, '2026-01-31', '2026-03-01', '2026-03-31'],
+    'every two months across a year boundary' => [ActivityRecurrence::Month, 2, '2026-11-30', '2026-12-29', '2027-01-30'],
+    'yearly with a leap day anchor' => [ActivityRecurrence::Year, 1, '2024-02-29', '2027-03-01', '2028-02-29'],
+    'first date is still in the future' => [ActivityRecurrence::Year, 1, '2027-04-15', '2026-12-29', '2027-04-15'],
+]);
+
 it('rejects nonexistent organizer accounts', function () {
     $this->actingAs($this->admin)->put(route('activity.update', $this->activity), [
         'end-date' => $this->activity->end->toDateString(),
@@ -69,6 +154,24 @@ it('rejects nonexistent organizer accounts', function () {
     ])->assertSessionHasErrors('organizer_user_ids.0');
 
     expect($this->activity->fresh()->organizer_user_ids)->toBeNull();
+});
+
+it('keeps fixed costs without a quantity and preserves explicitly entered quantities', function () {
+    $this->actingAs($this->admin)->put(route('activity.update', $this->activity), [
+        'end-date' => $this->activity->end->toDateString(),
+        'manual_finance_entries' => [
+            ['description' => 'Zaalhuur', 'quantity' => '', 'unit_price' => '12.50'],
+            ['description' => 'Materialen', 'quantity' => '2', 'unit_price' => '3.00'],
+            ['description' => 'Gereserveerd', 'quantity' => '0', 'unit_price' => '5.00'],
+        ],
+    ])->assertSessionHasNoErrors();
+
+    $entries = $this->activity->fresh()->manual_income_entries;
+    expect(array_column($entries, 'quantity'))->toEqual([null, 2, 0])
+        ->and(array_column($entries, 'total'))->toEqual([12.50, 6, 0]);
+
+    $this->get(route('activity.show', $this->activity))->assertOk()
+        ->assertSeeTextInOrder(['Zaalhuur', '12,50', 'Materialen', 'Gereserveerd', '18,50']);
 });
 
 it('shows assigned organizers only the read-only list without payment or management information', function () {

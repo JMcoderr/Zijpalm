@@ -185,11 +185,11 @@
                         <span @class($textClasses)>Wanneer</span>
                         <span class="text-wrap">
                             @if($activity->type === \App\ActivityType::Weekly)
-                                @php
-                                    $dayNames = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-                                    $dayIndex = ($activity->start?->dayOfWeekIso ?? 1) - 1;
-                                @endphp
-                                {{ ucfirst($dayNames[$dayIndex] ?? '') }}
+                                @if($nextDate = $activity->nextOccurrence())
+                                    {{ $nextDate->locale('nl')->isoFormat('dddd D MMMM YYYY') }}
+                                @else
+                                    Wekelijks
+                                @endif
                             @else
                                 {{ $activityStartDate }}@if($showEndDate) t/m {{ $activityEndDate }}@endif
                             @endif

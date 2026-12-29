@@ -37,9 +37,9 @@
 
         uploadFiles.forEach(item => transfer.items.add(item.file));
         input.files = transfer.files;
-        selectedFiles = uploadFiles;
-        chosenFiles = uploadFiles.map(item => item.relativePath);
-        skippedFiles = pickedFiles.filter(file => !supportedExtensions.includes(file.name.split('.').pop().toLowerCase())).map(file => file.webkitRelativePath || file.name);
+        this.selectedFiles = uploadFiles;
+        this.chosenFiles = uploadFiles.map(item => item.relativePath);
+        this.skippedFiles = pickedFiles.filter(file => !supportedExtensions.includes(file.name.split('.').pop().toLowerCase())).map(file => file.webkitRelativePath || file.name);
     },
 } ">
     <x-zijpalm-div title="Bestanden" color="transparent" :editable="false" />
@@ -211,7 +211,7 @@
                 <label for="document-folder" class="mb-2 block text-sm font-semibold">Selecteer een complete map</label>
                 <input id="document-folder" x-ref="documentFolder" type="file" name="files[]" multiple webkitdirectory directory accept=".pdf,.doc,.docx,.xls,.xlsx" required x-bind:disabled="uploadMode !== 'folder'" x-on:change="selectFiles($event.target, true)" class="block w-full min-w-0 rounded-md border border-zinc-300 bg-white p-2 text-sm text-black file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-zijpalm-100 file:px-3 file:py-2 file:text-zijpalm-800" aria-describedby="document-file-limits">
             </div>
-            <p id="document-file-limits" class="-mt-2 text-xs text-zinc-600">PDF, DOC, DOCX, XLS en XLSX. Maximaal 500 bestanden per keer, 20 MB per bestand.</p>
+            <p id="document-file-limits" class="-mt-2 text-xs text-zinc-600">PDF, DOC, DOCX, XLS en XLSX. Maximaal 500 bestanden per keer, {{ \App\Models\Document::MAX_UPLOAD_MB }} MB per bestand.</p>
             <div x-cloak x-show="skippedFiles.length" role="status" class="rounded-md border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950">
                 <p><span x-text="skippedFiles.length"></span> niet-ondersteunde bestanden worden overgeslagen.</p>
                 <ul class="mt-1 list-disc pl-5 text-xs">
@@ -230,7 +230,9 @@
             </ul>
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:button type="button" x-on:click="uploadDocumentsModal = false" x-bind:disabled="uploading">Annuleren</flux:button>
-                <flux:button type="submit" icon="arrow-up-tray" variant="primary" x-bind:disabled="uploading || chosenFiles.length === 0 || chosenFiles.length > 500" class="min-w-32">
+                <flux:button type="submit" :loading="false" variant="primary" x-bind:disabled="uploading || chosenFiles.length === 0 || chosenFiles.length > 500" class="min-w-32">
+                    <flux:icon.arrow-up-tray x-show="!uploading" class="size-4" aria-hidden="true"/>
+                    <flux:icon icon="loading" x-show="uploading" x-cloak class="size-4 animate-spin" aria-hidden="true"/>
                     <span x-text="uploading ? 'Uploaden...' : 'Uploaden'">Uploaden</span>
                 </flux:button>
             </div>
@@ -253,7 +255,7 @@
             <div>
                 <label for="document-replacement-file" class="mb-2 block text-sm font-semibold">Selecteer de bewerkte versie</label>
                 <input id="document-replacement-file" type="file" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx" x-on:change="replacementFileSelected = $event.target.files.length > 0" class="block w-full min-w-0 rounded-md border border-zinc-300 bg-white p-2 text-sm text-black file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-zijpalm-100 file:px-3 file:py-2 file:text-zijpalm-800">
-                <p class="mt-2 text-xs text-zinc-600">PDF, DOC, DOCX, XLS of XLSX. Maximaal 20 MB.</p>
+                <p class="mt-2 text-xs text-zinc-600">PDF, DOC, DOCX, XLS of XLSX. Maximaal {{ \App\Models\Document::MAX_UPLOAD_MB }} MB.</p>
             </div>
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:button type="button" x-on:click="replaceDocumentModal = false" x-bind:disabled="replacing">Annuleren</flux:button>

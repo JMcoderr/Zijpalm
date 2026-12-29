@@ -11,7 +11,7 @@
 
 <x-input-group id="{{ $prefix }}" title="Kostenoverzicht" grid="grid grid-cols-1" class="mt-3 md:max-w-xl">
     <p class="text-sm text-zinc-600 mb-1">
-        Vul per regel omschrijving, aantal en bijdrage in. Op de activiteitenpagina worden alle regels automatisch opgeteld.
+        Vul per regel de omschrijving en het bedrag in. Laat het aantal leeg voor een vast bedrag.
     </p>
 
     <div class="flex justify-center mb-2">
@@ -25,7 +25,7 @@
                     <tr>
                         <th class="text-left p-2 font-bold text-zijpalm-700">Omschrijving</th>
                         <th class="text-left p-2 font-bold text-zijpalm-700">Aantal</th>
-                        <th class="text-left p-2 font-bold text-zijpalm-700">Bijdrage per deelnemer</th>
+                        <th class="text-left p-2 font-bold text-zijpalm-700">Bedrag</th>
                         <th class="text-left p-2 font-bold text-zijpalm-700">Totaal</th>
                         <th class="p-2"></th>
                     </tr>
@@ -34,7 +34,7 @@
                     @foreach($financeRows as $index => $row)
                         <tr class="bg-[rgba(255,255,255,0.75)]">
                             <td class="p-1.5 align-top"><input type="text" name="manual_finance_entries[{{ $index }}][description]" value="{{ $row['description'] ?? '' }}" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
-                            <td class="p-1.5 align-top"><input type="number" name="manual_finance_entries[{{ $index }}][quantity]" step="0.01" min="0" value="{{ $row['quantity'] ?? '' }}" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
+                            <td class="p-1.5 align-top"><input type="number" name="manual_finance_entries[{{ $index }}][quantity]" step="0.01" min="0" value="{{ $row['quantity'] ?? '' }}" class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
                             <td class="p-1.5 align-top"><input type="text" name="manual_finance_entries[{{ $index }}][unit_price]" inputmode="decimal" value="{{ $row['unit_price'] ?? '' }}" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
                             <td class="p-2 align-top font-semibold text-zijpalm-700" data-total-cell>{{ isset($row['total']) ? number_format((float) $row['total'], 2, ',', '.') : '0,00' }}</td>
                             <td class="p-1.5 text-right align-top">
@@ -74,7 +74,7 @@
             const unitPriceInput = row.querySelector('input[name*="[unit_price]"]');
             const totalCell = row.querySelector('[data-total-cell]');
 
-            const quantity = parseManualFinanceNumber(quantityInput?.value);
+            const quantity = quantityInput?.value ? parseManualFinanceNumber(quantityInput.value) : 1;
             const unitPrice = parseManualFinanceNumber(unitPriceInput?.value);
             const rowTotal = quantity * unitPrice;
 
@@ -88,7 +88,7 @@
         return `
             <tr class="bg-[rgba(255,255,255,0.75)]">
                 <td class="p-1.5 align-top"><input type="text" name="manual_finance_entries[${index}][description]" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
-                <td class="p-1.5 align-top"><input type="number" name="manual_finance_entries[${index}][quantity]" step="0.01" min="0" value="" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
+                <td class="p-1.5 align-top"><input type="number" name="manual_finance_entries[${index}][quantity]" step="0.01" min="0" value="" class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
                 <td class="p-1.5 align-top"><input type="text" name="manual_finance_entries[${index}][unit_price]" inputmode="decimal" required class="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm font-medium text-zinc-800 placeholder:text-zinc-400"/></td>
                 <td class="p-2 align-top font-semibold text-zijpalm-700" data-total-cell>0,00</td>
                 <td class="p-1.5 text-right align-top">

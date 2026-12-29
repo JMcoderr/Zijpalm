@@ -4,6 +4,7 @@
 
 namespace App\Http\Requests;
 
+use App\ActivityRecurrence;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -51,9 +52,10 @@ class UpdateActivityRequest extends FormRequest
             'manual_finance_entries.*.unit_price' => ['nullable', 'numeric'],
 
             // Times
-            'start-date' => ['nullable', 'date'],
+            'start-date' => [Rule::requiredIf($isRecurring), 'nullable', $isRecurring ? 'date_format:Y-m-d' : 'date'],
             'start-time' => ['nullable', 'date_format:H:i'],
-            'recurring_weekday' => [Rule::excludeIf(fn () => !$isRecurring), Rule::requiredIf(fn () => $isRecurring), 'nullable', 'integer', 'between:1,7'],
+            'recurrence_frequency' => [Rule::excludeIf(! $isRecurring), 'required', Rule::enum(ActivityRecurrence::class)],
+            'recurrence_interval' => [Rule::excludeIf(! $isRecurring), 'required', 'integer', 'between:1,99'],
             'end-date' => [Rule::requiredIf(fn () => !$isRecurring), 'nullable', 'date', 'after_or_equal:start-date'],
             'end-time' => ['nullable', 'date_format:H:i'],
             'registrationStart' => ['nullable', 'date'],
@@ -80,9 +82,9 @@ class UpdateActivityRequest extends FormRequest
     {
         return [
             'end-date.required' => 'De einddatum is verplicht.',
-            'recurring_weekday.required' => 'Kies een dag van de week voor een herhalende activiteit.',
-            'recurring_weekday.integer' => 'De gekozen weekdag is ongeldig.',
-            'recurring_weekday.between' => 'Kies een geldige weekdag.',
+            'recurrence_frequency.required' => 'Kies hoe vaak de activiteit terugkomt.',
+            'recurrence_interval.required' => 'Vul een herhaalinterval in.',
+            'recurrence_interval.between' => 'Kies een herhaalinterval tussen 1 en 99.',
             'personalConfirmation.required_if' => 'Persoonlijke bevestiging is verplicht wanneer deze optie aan staat.',
             'manual_budget.regex' => 'Begroot bedrag moet een geldig bedrag zijn.',
             'manual_finance_entries.*.unit_price.regex' => 'Bijdrage per deelnemer moet in formaat 0.00 staan.',

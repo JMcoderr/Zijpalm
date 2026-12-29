@@ -67,9 +67,9 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">5. Leden beheren - alleen superbeheerder</h2>
             <ul class="space-y-2 text-sm text-zinc-700">
-                <li>Voeg een lid handmatig toe of importeer meerdere leden met een UTF-8-CSV-bestand.</li>
-                <li>Gebruik bij import de kolommen <code>full_name,email,dob,years_of_service</code>. Alleen <code>full_name</code> is verplicht; datums gebruiken <code>JJJJ-MM-DD</code>.</li>
-                <li>Een import voegt alle rijen als nieuwe leden toe. Importeer hetzelfde bestand dus niet opnieuw, anders ontstaan dubbele leden.</li>
+                <li>Voeg een lid handmatig toe of importeer het HR-Excelbestand (.xlsx). Het personeelsnummer staat in de kolom Mdw. Je kunt ook de ledenexport als sjabloon gebruiken: laat de kolomkoppen staan en laat alleen nieuwe leden met een uniek personeelsnummer in het bestand staan.</li>
+                <li>Voor een UTF-8-CSV gebruik je de kolommen <code>full_name,email,dob,years_of_service</code> en datums als <code>JJJJ-MM-DD</code>.</li>
+                <li>Een import voegt alleen nieuwe leden toe. Bestaande personeelsnummers worden niet overschreven. Controleer vooraf of bestaande leden zonder personeelsnummer niet ook in het bestand staan.</li>
                 <li>Bewerk gegevens als ze veranderen. Archiveer een lid dat uit dienst is; zo blijft de aanvraaggeschiedenis bewaard. Een gearchiveerd lid kan later weer actief worden gemaakt.</li>
                 <li>De ledenexport bevat alleen actieve leden.</li>
             </ul>
@@ -79,12 +79,13 @@
             <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren - alleen superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
                 <li>1. Open <strong>Bedragen per gelegenheid</strong>. Voeg eerst een gelegenheid toe als die nog niet bestaat.</li>
+                <li>Stel bij een dienstjubileum de diensttijd in maanden in. Aanvragen kan van drie maanden voor tot drie maanden na het jubileum van de ontvanger. Vul daarom ook de datum indiensttreding van het lid in.</li>
                 <li>2. Voeg daarna voor die gelegenheid een bedrag toe met de startdatum.</li>
                 <li>3. Vul eventueel een einddatum in. Die datum telt niet meer mee; laat het veld leeg als er geen einddatum is.</li>
                 <li>4. Verandert een bedrag? Voeg een nieuwe periode met de nieuwe startdatum toe, zodat eerdere aanvragen hun oorspronkelijke bedrag behouden.</li>
             </ol>
             <p class="text-sm text-zinc-700">
-                Alleen actieve gelegenheden en bedragen zijn beschikbaar bij nieuwe aanvragen.
+                Actieve bedragen verschijnen automatisch op de Lief &amp; Leed-pagina van Zijpalm en zijn beschikbaar bij nieuwe aanvragen.
             </p>
         </section>
 

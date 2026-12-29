@@ -146,9 +146,9 @@ it('shows earlier and upcoming amounts with their own dates', function () {
     ])->get(route('charity.event-costs.index'))
         ->assertOk()
         ->assertSeeTextInOrder([
-            'Voorbeeldgelegenheid', '37,50', '01-06-2099 14:00', 'Geen einddatum',
-            'Voorbeeldgelegenheid', '25,00', '01-01-2025 10:00', '01-06-2025 11:00',
-        ]);
+            'Voorbeeldgelegenheid', '37,50', 'Geldig vanaf: 01-06-2099', 'Geen einddatum',
+            'Voorbeeldgelegenheid', '25,00', 'Geldig vanaf: 01-01-2025', 'Geldig tot: 01-06-2025',
+        ])->assertDontSeeText('01-06-2099 14:00');
 });
 
 it('adds an amount between adjacent periods using Dutch dates without changing the existing amounts', function () {
@@ -173,7 +173,7 @@ it('adds an amount between adjacent periods using Dutch dates without changing t
         'end_date' => '2026-03-30',
     ])->assertOk()
         ->assertSeeText('Het bedrag is toegevoegd.')
-        ->assertSeeTextInOrder(['37,50', '29-03-2026 00:00', '30-03-2026 00:00']);
+        ->assertSeeTextInOrder(['37,50', 'Geldig vanaf: 29-03-2026', 'Geldig tot: 30-03-2026']);
 
     $this->assertDatabaseHas('charity_event_costs', [
         'charity_event_id' => $event->id,

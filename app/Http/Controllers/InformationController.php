@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreJoinRequest;
 use App\Mail\BoardNewMembers;
 use App\Mail\NewMember;
+use App\Models\CharityEventCost;
 use App\Models\CharitySetting;
 use App\Models\Content;
 use App\Models\Order;
@@ -64,6 +65,11 @@ class InformationController extends Controller
         $participants = Content::where('name', 'lief-en-leed-deelnemers')->first();
         $contact = Content::where('name', 'lief-en-leed-contact')->first();
         $participantsLink = CharitySetting::participantsLink();
+        $activeEventCosts = CharityEventCost::query()
+            ->active()
+            ->with('event:id,title')
+            ->get(['id', 'charity_event_id', 'amount'])
+            ->sortBy('event.title', SORT_NATURAL | SORT_FLAG_CASE);
 
         return view('information.charity', compact(
             'banner',
@@ -72,6 +78,7 @@ class InformationController extends Controller
             'participants',
             'contact',
             'participantsLink',
+            'activeEventCosts',
         ));
     }
 
