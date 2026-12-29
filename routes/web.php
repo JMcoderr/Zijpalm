@@ -250,6 +250,7 @@ Route::middleware(['admin'])->prefix('admin')->name('admin.')->controller(AdminC
         Route::get('gebruikers/export-oud', 'exportDeletedUsers')->name('users.exportDeleted');
         Route::get('gebruikers/facturen-jaarlijks', 'previewAnnualInvoices')->name('users.previewAnnualInvoices');
         Route::post('gebruikers/facturen-jaarlijks', 'sendAnnualInvoices')->name('users.sendAnnualInvoices');
+        Route::patch('gebruikers/facturen-jaarlijks/standaardbedrag', 'updateAnnualInvoiceDefault')->name('users.updateAnnualInvoiceDefault');
         Route::post('import-medewerkers', 'importEmployees')->name('importEmployees');
         Route::post('import-leden', 'importMembers')->name('importMembers');
         Route::post('editor/image-upload', [App\Http\Controllers\EditorImageController::class, 'store'])->name('admin.editor.image-upload');
