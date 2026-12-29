@@ -46,8 +46,11 @@ it('renames an occasion and closes its period without changing the existing amou
     $event = CharityEvent::query()->sole();
     $cost = $event->eventCosts()->create(['amount' => '20.00', 'start_date' => '2025-01-01']);
 
-    $this->patch(route('charity.events.update', $event), ['title' => 'Gezinsuitbreiding'])->assertRedirect($overview);
-    $this->assertDatabaseHas('charity_events', ['id' => $event->id, 'title' => 'Gezinsuitbreiding']);
+    $this->patch(route('charity.events.update', $event), ['title' => 'Dienstjubileum', 'service_milestone_months' => 150])
+        ->assertRedirect($overview);
+    $this->assertDatabaseHas('charity_events', ['id' => $event->id, 'title' => 'Dienstjubileum', 'service_milestone_months' => 150]);
+    $this->patch(route('charity.events.update', $event), ['title' => 'Dienstjubileum', 'service_milestone_months' => 0])
+        ->assertSessionHasErrors(['service_milestone_months'], null, 'event');
     $this->get($overview)->assertOk()->assertSeeText('Periode afsluiten');
 
     $closeUrl = route('charity.event-costs.close', $cost);

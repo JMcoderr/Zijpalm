@@ -12,9 +12,14 @@
             @error('title', 'event')
                 <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
             @enderror
+            @error('service_milestone_months', 'event')
+                <p class="text-sm text-red-600" role="alert">{{ $message }}</p>
+            @enderror
+            <p class="text-sm text-zinc-600">Stel alleen bij een dienstjubileum het aantal maanden in: 150 voor 12,5 jaar, 300 voor 25 jaar of 480 voor 40 jaar.</p>
             <form method="POST" action="{{ route('charity.events.store') }}" class="space-y-2">
                 @csrf
                 <flux:input name="title" label="Naam van de nieuwe gelegenheid" maxlength="255" required />
+                <flux:input name="service_milestone_months" label="Diensttijd in maanden (optioneel)" type="number" min="1" max="1200" />
                 <flux:button type="submit" variant="filled">Gelegenheid toevoegen</flux:button>
             </form>
 
@@ -25,7 +30,8 @@
                         @csrf
                         @method('PATCH')
                         <flux:input name="title" label="Naam" maxlength="255" :value="$event->title" required />
-                        <flux:button type="submit" variant="filled">Naam opslaan</flux:button>
+                        <flux:input name="service_milestone_months" label="Diensttijd in maanden (optioneel)" type="number" min="1" max="1200" :value="$event->service_milestone_months" />
+                        <flux:button type="submit" variant="filled">Gelegenheid opslaan</flux:button>
                     </form>
                 </details>
             @endforeach

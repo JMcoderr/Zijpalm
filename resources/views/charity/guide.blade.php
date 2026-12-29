@@ -79,6 +79,7 @@
             <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren - alleen superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
                 <li>1. Open <strong>Bedragen per gelegenheid</strong>. Voeg eerst een gelegenheid toe als die nog niet bestaat.</li>
+                <li>Stel bij een dienstjubileum de diensttijd in maanden in. Aanvragen kan van drie maanden voor tot drie maanden na het jubileum van de ontvanger. Vul daarom ook de datum indiensttreding van het lid in.</li>
                 <li>2. Voeg daarna voor die gelegenheid een bedrag toe met de startdatum.</li>
                 <li>3. Vul eventueel een einddatum in. Die datum telt niet meer mee; laat het veld leeg als er geen einddatum is.</li>
                 <li>4. Verandert een bedrag? Voeg een nieuwe periode met de nieuwe startdatum toe, zodat eerdere aanvragen hun oorspronkelijke bedrag behouden.</li>
