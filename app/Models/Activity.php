@@ -4,7 +4,10 @@
 
 namespace App\Models;
 
+use App\ActivityRecurrence;
 use App\ActivityType;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use App\Mail\ActivityApplied;
 use App\Mail\ReserveUpgrade;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +50,8 @@ class Activity extends Model
         'cancellationEnd',
         'imagePath',
         'type',
+        'recurrence_frequency',
+        'recurrence_interval',
         'free_organizer_count',
         'manual_income_entries',
         'manual_expense_entries',
@@ -56,6 +61,8 @@ class Activity extends Model
     // How to cast fields
     protected $casts = [
         'type' => ActivityType::class,
+        'recurrence_frequency' => ActivityRecurrence::class,
+        'recurrence_interval' => 'integer',
         'organizer_user_ids' => 'array',
         'start' => 'datetime',
         'end' => 'datetime',
@@ -121,6 +128,27 @@ class Activity extends Model
         return $this->type === ActivityType::Cancelled;
     }
 
+    public function nextOccurrence(): ?CarbonImmutable
+    {
+        if ($this->type !== ActivityType::Weekly || $this->start === null) {
+            return null;
+        }
+
+        $today = CarbonImmutable::today('Europe/Amsterdam');
+        $start = CarbonImmutable::parse($this->start->toDateString(), $today->getTimezone());
+
+        return ($this->recurrence_frequency ?? ActivityRecurrence::Week)
+            ->nextDate($start, $today, $this->recurrence_interval ?? 1);
+    }
+
+    public function scopeOccursWeekly(Builder $query): Builder
+    {
+        return $query->where('type', ActivityType::Weekly)
+            ->where(fn (Builder $query) => $query->whereNull('recurrence_frequency')
+                ->orWhere(fn (Builder $query) => $query->where('recurrence_frequency', ActivityRecurrence::Week->value)
+                    ->where('recurrence_interval', 1)));
+    }
+
     /**
      * Get the activity's image
      */
@@ -128,7 +156,7 @@ class Activity extends Model
     {
         // Convert the stored path to a public URL so Blade can use it directly.
         return Attribute::make(
-            get: fn () => Storage::url($this->imagePath)
+            get: fn () => Storage::disk('public')->url($this->imagePath)
         );
     }
 

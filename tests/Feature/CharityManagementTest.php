@@ -78,6 +78,9 @@ it('adds and edits a member and can restore them without deleting history', func
     ])->assertRedirect($index)->assertSessionHasNoErrors();
     $this->delete(route('charity.members.archive', $member))->assertRedirect($index);
     $this->assertSoftDeleted($member);
+    $this->get($index)->assertOk()
+        ->assertSeeTextInOrder(['Personeelsnummer', 'Gewijzigd lid', '00042', 'Uit dienst', 'Bewerken'])
+        ->assertSee(route('charity.members.edit', $member));
     $this->post(route('charity.members.store'), ['full_name' => 'Dubbel lid', 'personnel_number' => '00042'])
         ->assertSessionHasErrors('personnel_number');
     $this->get(route('charity.members.edit', $member))->assertOk()->assertSeeText('Weer actief maken');
@@ -176,7 +179,7 @@ it('exports active members as text and only confirmed payments without bank deta
         ->and($memberSheet->getCell('B2')->getDataType())->toBe(DataType::TYPE_STRING);
 
     $event = CharityEvent::create(['title' => 'Voorbeeld']);
-    $cost = $event->eventCosts()->create(['amount' => '25.75', 'start_date' => '2025-01-01']);
+    $cost = $event->eventCosts()->create(['amount' => '25.75', 'start_date' => '2024-12-31 23:00:00']);
     $paid = CharityRequest::create([
         'charity_member_id' => $member->id, 'charity_event_cost_id' => $cost->id, 'requester_email' => 'paid@example.test',
     ]);
@@ -185,13 +188,35 @@ it('exports active members as text and only confirmed payments without bank deta
         'charity_member_id' => $member->id, 'charity_event_cost_id' => $cost->id, 'requester_email' => 'pending@example.test',
         'account_name' => 'Private', 'iban' => 'NL91ABNA0417164300',
     ]);
+    $member->delete();
 
     $report = $this->get(route('charity.requests.payment-report'))->assertDownload('lief-en-leed-betaald.xlsx');
     $payments = readCharityManagementSheet($report->streamedContent());
     expect($payments->toArray(null, true, false))->toBe([
-        ['Aanvraagnummer', 'Gelegenheid', 'Betaaldatum', 'Bedrag (EUR)'],
-        [$paid->id, 'Voorbeeld', '01-12-2026', 25.75],
+        ['Aanvraagnummer', 'Gelegenheid', 'Betaaldatum', 'Bedrag (EUR)', 'Aanvrager', 'Ontvanger', 'Ingangsdatum vergoeding', 'Aangevraagd op', 'Laatst gewijzigd op'],
+        [$paid->id, 'Voorbeeld', '01-12-2026', 25.75, 'paid@example.test', '=10+20', '01-01-2025', '01-12-2026', '01-12-2026'],
     ]);
+});
+
+it('imports members from the Excel export without changing existing members', function () {
+    $this->admin->forceFill(['super' => now()])->save();
+    $member = CharityMember::create([
+        'personnel_number' => '00042', 'full_name' => 'Voorbeeldlid', 'email' => 'member@example.test',
+        'dob' => '1985-04-12', 'years_of_service' => '2010-03-01',
+    ]);
+    $export = $this->get(route('charity.members.export'))->assertDownload('lief-en-leed-leden.xlsx');
+    $workbook = readCharityManagementSheet($export->streamedContent())->getParent();
+    $url = route('charity.members.import');
+    $this->post($url, ['members_file' => charityExcelUpload($workbook)])
+        ->assertSessionHasErrors(['members_file'], null, 'import');
+
+    $member->forceDelete();
+    $this->post($url, ['members_file' => charityExcelUpload($workbook)])
+        ->assertRedirect(route('charity.members.index'))->assertSessionHasNoErrors();
+    $restored = CharityMember::query()->sole();
+    expect($restored->personnel_number)->toBe('00042')
+        ->and($restored->dob->toDateString())->toBe('1985-04-12')
+        ->and($restored->years_of_service->toDateString())->toBe('2010-03-01');
 });
 
 it('filters paid exports by inclusive Dutch dates even when the clock changes', function () {

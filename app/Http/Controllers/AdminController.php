@@ -160,7 +160,7 @@ class AdminController extends Controller
             'amount' => $data['amount'],
             'year' => $data['year'],
             'users' => $this->annualInvoiceRecipients()->orderBy('firstName')->get(),
-            'weeklyActivities' => Activity::query()->where('type', ActivityType::Weekly)->orderBy('title')->get(['id', 'title']),
+            'weeklyActivities' => Activity::query()->occursWeekly()->orderBy('title')->get(['id', 'title']),
         ]);
     }
 
@@ -208,7 +208,7 @@ class AdminController extends Controller
         $rates = $data['activity_rates'] ?? [];
         $activityIds = collect($selections)->flatten()->unique()->values();
         $activities = $activityIds->isEmpty() ? collect() : Activity::query()
-            ->where('type', ActivityType::Weekly)->whereKey($activityIds->all())->pluck('title', 'id');
+            ->occursWeekly()->whereKey($activityIds->all())->pluck('title', 'id');
 
         foreach ($activityIds as $id) {
             if (! isset($activities[$id], $rates[$id])) {

@@ -1,5 +1,6 @@
 <?php
 
+use App\ActivityRecurrence;
 use App\ActivityType;
 use App\Jobs\SendAnnualInvoice;
 use App\Models\Activity;
@@ -14,6 +15,24 @@ use Mollie\Laravel\Facades\Mollie;
 
 uses(RefreshDatabase::class);
 
+it('keeps decimal amounts and valid years in the annual invoice form', function () {
+    $html = $this->actingAs(User::factory()->admin()->create())
+        ->withSession(['_old_input' => ['amount' => '42.50', 'year' => '2027']])
+        ->get(route('admin.users'))->assertOk()->getContent();
+
+    $document = new DOMDocument;
+    $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+    $amount = $document->getElementById('amount');
+    $year = $document->getElementById('year');
+
+    expect($amount->getAttribute('value'))->toBe('42.50')
+        ->and($amount->getAttribute('step'))->toBe('0.01')
+        ->and($amount->getAttribute('min'))->toBe('0.01')
+        ->and($year->getAttribute('value'))->toBe('2027')
+        ->and($year->getAttribute('min'))->toBe('2000')
+        ->and($year->getAttribute('max'))->toBe('2100');
+});
+
 it('previews invoices without sending and queues the reviewed amount for each active retired member', function () {
     Queue::fake();
     $admin = User::factory()->admin()->create(['type' => UserType::Medewerker]);
@@ -22,6 +41,10 @@ it('previews invoices without sending and queues the reviewed amount for each ac
     $departed = User::factory()->create(['type' => UserType::Gepensioneerde]);
     $departed->delete();
     $weekly = Activity::factory()->create(['type' => ActivityType::Weekly, 'title' => 'Wekelijks zwemmen']);
+    $monthly = Activity::factory()->create([
+        'type' => ActivityType::Weekly, 'title' => 'Maandelijks overleg',
+        'recurrence_frequency' => ActivityRecurrence::Month, 'recurrence_interval' => 1,
+    ]);
     $oneDay = Activity::factory()->create(['type' => ActivityType::OneDay, 'title' => 'Losse excursie']);
 
     $preview = route('admin.users.previewAnnualInvoices', ['year' => 2027, 'amount' => '42.50']);
@@ -31,6 +54,7 @@ it('previews invoices without sending and queues the reviewed amount for each ac
         ->assertSee('name="amounts['.$retired->id.']"', false)
         ->assertSee('value="42.50"', false)
         ->assertSeeText($weekly->title)
+        ->assertDontSeeText($monthly->title)
         ->assertDontSeeText($oneDay->title)
         ->assertSee('name="activities['.$retired->id.'][]"', false)
         ->assertDontSee('name="amounts['.$departed->id.']"', false)

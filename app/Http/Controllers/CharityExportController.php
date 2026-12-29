@@ -47,8 +47,12 @@ class CharityExportController extends Controller
 
         $query = CharityRequest::query()
             ->where('status', CharityRequestStatus::Paid->value)
-            ->with(['eventCost:id,charity_event_id,amount', 'eventCost.event:id,title'])
-            ->select(['id', 'charity_event_cost_id', 'paid_at']);
+            ->with([
+                'eventCost:id,charity_event_id,amount,start_date',
+                'eventCost.event:id,title',
+                'member' => fn ($query) => $query->withTrashed()->select(['id', 'full_name', 'name']),
+            ])
+            ->select(['id', 'charity_member_id', 'charity_event_cost_id', 'requester_email', 'paid_at', 'created_at', 'updated_at']);
 
         if (isset($filters['paid_from'])) {
             $query->where('paid_at', '>=', Carbon::parse($filters['paid_from'], self::PAYMENT_TIMEZONE)->utc());
@@ -60,13 +64,21 @@ class CharityExportController extends Controller
 
         $requests = $query->lazyById();
 
-        return $this->download('lief-en-leed-betaald.xlsx', ['Aanvraagnummer', 'Gelegenheid', 'Betaaldatum', 'Bedrag (EUR)'], (static function () use ($requests): iterable {
+        return $this->download('lief-en-leed-betaald.xlsx', [
+            'Aanvraagnummer', 'Gelegenheid', 'Betaaldatum', 'Bedrag (EUR)',
+            'Aanvrager', 'Ontvanger', 'Ingangsdatum vergoeding', 'Aangevraagd op', 'Laatst gewijzigd op',
+        ], (static function () use ($requests): iterable {
             foreach ($requests as $request) {
                 yield [
                     $request->id,
                     $request->eventCost->event->title,
                     $request->paid_at?->setTimezone(self::PAYMENT_TIMEZONE)->format('d-m-Y'),
                     (float) $request->eventCost->amount,
+                    $request->requester_email,
+                    $request->member?->full_name ?: $request->member?->name,
+                    $request->eventCost->start_date?->setTimezone(self::PAYMENT_TIMEZONE)->format('d-m-Y'),
+                    $request->created_at?->setTimezone(self::PAYMENT_TIMEZONE)->format('d-m-Y'),
+                    $request->updated_at?->setTimezone(self::PAYMENT_TIMEZONE)->format('d-m-Y'),
                 ];
             }
         })());

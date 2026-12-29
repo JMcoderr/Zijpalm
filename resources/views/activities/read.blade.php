@@ -181,12 +181,11 @@
                                 {{-- Start and end dates/times --}}
                                 <div class="flex flex-col">
                                     @if($activity->type === App\ActivityType::Weekly)
-                                        <span class="text-lg font-bold">Dag van de week</span>
-                                        @php
-                                            $dayNames = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-                                            $dayIndex = ($activity->start?->dayOfWeekIso ?? 1) - 1;
-                                        @endphp
-                                        <span>{{ ucfirst($dayNames[$dayIndex] ?? '') }}</span>
+                                        <span class="text-lg font-bold">Herhaling</span>
+                                        <span>{{ ($activity->recurrence_frequency ?? \App\ActivityRecurrence::Week)->label($activity->recurrence_interval ?? 1) }}</span>
+                                        @if($nextDate = $activity->nextOccurrence())
+                                            <span>Volgende datum: {{ $nextDate->locale('nl')->isoFormat('dddd D MMMM YYYY') }}</span>
+                                        @endif
                                     @else
                                         <span class="text-lg font-bold">Datum</span>
                                         <span>

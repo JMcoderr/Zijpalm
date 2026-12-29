@@ -26,6 +26,14 @@ class CharityMemberController extends Controller
         'years_of_service' => 'in dienst (dienstjr.)',
     ];
 
+    private const EXPORT_COLUMNS = [
+        'personnel_number' => 'personeelsnummer',
+        'full_name' => 'naam',
+        'email' => 'e-mailadres',
+        'dob' => 'geboortedatum',
+        'years_of_service' => 'datum indiensttreding',
+    ];
+
     public function index(): Response
     {
         return response()->view('charity.members.index', [
@@ -146,14 +154,16 @@ class CharityMemberController extends Controller
         $columns = [];
         foreach ($sheet->rangeToArray("A1:{$lastColumn}10", null, false, false) as $index => $row) {
             $headers = array_map(static fn ($value) => strtolower(trim((string) $value)), $row);
-            $columns = array_map(static fn (string $label) => array_search($label, $headers, true), self::EXCEL_COLUMNS);
-            if (! in_array(false, $columns, true)) {
-                $headerRow = $index + 1;
-                break;
+            foreach ([self::EXCEL_COLUMNS, self::EXPORT_COLUMNS] as $layout) {
+                $columns = array_map(static fn (string $label) => array_search($label, $headers, true), $layout);
+                if (! in_array(false, $columns, true)) {
+                    $headerRow = $index + 1;
+                    break 2;
+                }
             }
         }
         if ($headerRow === null) {
-            $this->invalidImport('Gebruik het eerste tabblad van het Lief & Leed-Excelbestand met de kolommen Mdw., Naam medewerk(st)er, Geboren, In dienst (dienstjr.) en Mail werk.');
+            $this->invalidImport('Gebruik het eerste tabblad van het HR-Excelbestand of de Excel-export van Lief & Leed en laat de kolomkoppen staan.');
         }
 
         $rows = [];
@@ -181,6 +191,8 @@ class CharityMemberController extends Controller
                         $this->invalidImport("Regel {$record}: vul een geldige Excel-datum in.");
                     }
                     $values[$dateField] = Date::excelToDateTimeObject($serial)->format('Y-m-d');
+                } elseif ($values[$dateField] !== null && preg_match('/\A(\d{2})-(\d{2})-(\d{4})\z/', $values[$dateField], $date)) {
+                    $values[$dateField] = "{$date[3]}-{$date[2]}-{$date[1]}";
                 }
             }
 

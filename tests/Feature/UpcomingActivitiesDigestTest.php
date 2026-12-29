@@ -17,9 +17,18 @@ beforeEach(function () {
 });
 
 it('preserves the digest automation contract and plain text activity links', function () {
+    app('url')->useAssetOrigin('https://assets.example.test');
     Content::updateOrCreate(['name' => 'email-toekomstige-activiteiten'], [
         'type' => 'email',
-        'title' => 'Komende activiteiten', 'text' => 'Nieuws & updates van Zijpalm',
+        'title' => 'Komende activiteiten',
+        'text' => json_encode([
+            'time' => now()->getTimestampMs(),
+            'version' => '2.31.4',
+            'blocks' => [
+                ['type' => 'paragraph', 'data' => ['text' => 'Nieuws &amp; updates van Zijpalm']],
+                ['type' => 'paragraph', 'data' => ['text' => '<a href="https://zijpalmtest.nl/hulp">Meer uitleg</a> of https://zijpalmtest.nl/agenda']],
+            ],
+        ], JSON_THROW_ON_ERROR),
     ]);
     $activity = Activity::factory()->create([
         'title' => 'Workshop in de toekomst', 'type' => ActivityType::OneDay,
@@ -45,15 +54,16 @@ it('preserves the digest automation contract and plain text activity links', fun
         ->and($payload['delay'])->toBe(61)
         ->and($content->with['jsonBody'])->toContain('\\u003Cdiv', '\\u0022', '\\u0027', '\\u0026')
         ->and($payload['body'])->toContain(
-            'Nieuws &amp; updates van Zijpalm',
+            'updates van Zijpalm',
+            'Meer uitleg (zijpalmtest.nl/hulp) of zijpalmtest.nl/agenda',
             $activity->title,
             $running->title,
             'src="https://zijpalmtest.nl/images/zijpalm-mail-logo.png"'
         )
         ->not->toContain('Activiteiten &amp; Shop / Overig')
         ->toContain('<div style="font-family:')
-        ->toContain('https://zijpalmtest.nl/activiteiten/' . $activity->id)
-        ->not->toContain('zijpalm.nl', 'href="https://zijpalmtest.nl/activiteiten/')
+        ->toContain('zijpalmtest.nl/activiteiten/' . $activity->id . '</p>', 'zijpalmtest.nl/activiteiten/' . $running->id . '</p>')
+        ->not->toContain('zijpalm.nl', 'assets.example.test', 'https://zijpalmtest.nl/activiteiten/', 'https://zijpalmtest.nl/hulp', 'https://zijpalmtest.nl/agenda', '<a ')
         ->and(substr_count($payload['body'], $running->title))->toBe(1)
         ->and($mail->attachments())->toBe([]);
 
@@ -84,8 +94,8 @@ it('sends only selected shop products without including unselected activities', 
             ->and($mail->runningActivities)->toHaveCount(0)
             ->and($mail->products->pluck('id')->all())->toBe([$product->id])
             ->and($payload['emails'])->toBe([$recipient->email])
-            ->and($payload['body'])->toContain('Shop / Overig', $product->name, 'https://zijpalmtest.nl/shop/' . $product->id)
-            ->not->toContain('Niet geselecteerd product')
+            ->and($payload['body'])->toContain('Shop / Overig', $product->name, 'zijpalmtest.nl/shop/' . $product->id . '</p>')
+            ->not->toContain('Niet geselecteerd product', 'https://zijpalmtest.nl/shop/', '<a ')
             ->and($payload['batch_size'])->toBe(50)
             ->and($payload['delay'])->toBe(61);
 
@@ -237,7 +247,8 @@ it('keeps shop products in the fallback body if rendering fails', function () {
     ], collect([$product]));
 
     $payload = json_decode($mail->content()->with['jsonBody'], true, flags: JSON_THROW_ON_ERROR);
-    expect($payload['body'])->toContain($product->name, 'https://zijpalmtest.nl/shop/' . $product->id)
+    expect($payload['body'])->toContain($product->name, 'zijpalmtest.nl/shop/' . $product->id . '</li>')
+        ->not->toContain('https://zijpalmtest.nl/shop/', '<a ')
         ->and($payload['batch_size'])->toBe(50)->and($payload['delay'])->toBe(61);
 });
 

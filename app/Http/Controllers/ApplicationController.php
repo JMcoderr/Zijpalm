@@ -48,6 +48,11 @@ class ApplicationController extends Controller
      */
     public function store(StoreApplicationRequest $request, Activity $activity)
     {
+        if ($activity->type === \App\ActivityType::Weekly && $activity->recurrence_frequency !== null) {
+            return redirect()->route('activity.show', $activity)
+                ->with('error', 'Voor deze herhalende activiteit kun je je niet online aanmelden.');
+        }
+
         if ($activity->shopProduct) {
             return DB::transaction(function () use ($request, $activity) {
                 $product = $activity->shopProduct()->lockForUpdate()->firstOrFail();

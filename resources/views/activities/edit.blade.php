@@ -128,18 +128,7 @@
                 ])
                 </div>
 
-                @php
-                    $weekdayOptions = [
-                        ['id' => 1, 'option' => 'maandag'],
-                        ['id' => 2, 'option' => 'dinsdag'],
-                        ['id' => 3, 'option' => 'woensdag'],
-                        ['id' => 4, 'option' => 'donderdag'],
-                        ['id' => 5, 'option' => 'vrijdag'],
-                        ['id' => 6, 'option' => 'zaterdag'],
-                        ['id' => 7, 'option' => 'zondag'],
-                    ];
-                    $selectedRecurringWeekday = old('recurring_weekday', $activity->start ? $activity->start->dayOfWeekIso : null);
-                @endphp
+                @php($isRecurring = (bool) old('recurring', $activity->type === \App\ActivityType::Weekly || $activity->recurrence_frequency !== null))
 
                 <flux:separator variant="subtle"/>
 
@@ -151,8 +140,9 @@
                         <input type="hidden" name="end-time" value="23:59"/>
                         <x-input-field type="date" label="Start Aanmeldperiode" id="registrationStart" name="registrationStart" value="{{ old('registrationStart', $activity->registrationStart ? $activity->registrationStart->format('Y-m-d') : '') }}" required/>
                         <x-input-field type="date" label="Eind Aanmeldperiode" id="registrationEnd" name="registrationEnd" value="{{ old('registrationEnd', $activity->registrationEnd ? $activity->registrationEnd->format('Y-m-d') : '') }}" required/>
-                        <x-input-field type="checkbox" label="Herhalend" id="recurring" name="recurring" :checked="old('recurring', $activity->type === \App\ActivityType::Weekly)"/>
-                        <x-input-field type="select" label="Dag van de week" id="recurring_weekday" name="recurring_weekday" :options="$weekdayOptions" optionValuePair :selected="old('recurring_weekday', $selectedRecurringWeekday)" :hidden="!old('recurring', $activity->type === \App\ActivityType::Weekly)"/>
+                        <input type="hidden" name="recurring" value="0">
+                        <x-input-field type="checkbox" label="Herhalende activiteit" id="recurring" name="recurring" :checked="$isRecurring"/>
+                        @include('activities.partials.recurrence-fields', ['activity' => $activity])
                         <x-input-field type="checkbox" label="Kosteloos annuleren is niet mogelijk" id="noCancellation" name="noCancellation" :checked="old('noCancellation', is_null($activity->cancellationEnd))" action="toggleCancellationField(this)"/>
                         <x-input-field type="date" label="Kosteloos annuleren kan t/m" id="cancellationEnd" name="cancellationEnd" value="{{ old('cancellationEnd', $activity->cancellationEnd ? $activity->cancellationEnd->format('Y-m-d') : '') }}"/>
                     </x-input-group>
@@ -170,12 +160,10 @@
                     var recurring = document.getElementById('recurring');
                     var noCancel = document.getElementById('noCancellation');
                     var personalConfirmationEnabled = document.getElementById('personalConfirmationEnabled');
-                    var startDate = document.getElementById('start-date');
                     var endDate = document.getElementById('end-date');
                     var registrationStart = document.getElementById('registrationStart');
                     var registrationEnd = document.getElementById('registrationEnd');
-                    var recurringWeekday = document.getElementById('recurring_weekday');
-                    var recurringWeekdayWrapper = document.getElementById('recurring_weekday-wrapper');
+                    var recurrenceFields = document.getElementById('recurrence-fields');
                     var noCancellationWrapper = document.getElementById('noCancellation-wrapper');
                     var cancellationWrapper = document.getElementById('cancellationEnd-wrapper');
                     var cancellationEnd = document.getElementById('cancellationEnd');
@@ -218,53 +206,24 @@
 
                     var allChildren = Array.from(fieldsContainer.children);
                     var recurringField = allChildren.find(function(el){ return el.id === 'recurring-wrapper'; }) || recurring.closest('[id$="wrapper"]');
-                    var toToggle = allChildren.filter(function(el){ return el !== recurringField; });
+                    var toToggle = allChildren.filter(function(el){
+                        return el !== recurringField && el !== recurrenceFields && el.id !== 'start-date-wrapper';
+                    });
 
                     function applyVisibility() {
-                        if(recurring.checked) {
-                            toToggle.forEach(function(el){ el.classList.add('hidden'); });
-                            if(recurringField) recurringField.classList.remove('hidden');
-                            recurringWeekdayWrapper?.classList.remove('hidden');
-                            if (recurringWeekday) {
-                                recurringWeekday.required = true;
-                            }
-                            if (window.applyRecurringCancellationVisibility) {
-                                window.applyRecurringCancellationVisibility(recurring);
-                            }
-                            if(startDate) {
-                                startDate.required = false;
-                            }
-                            if(endDate) {
-                                endDate.required = false;
-                            }
-                            if(registrationStart) {
-                                registrationStart.required = false;
-                            }
-                            if(registrationEnd) {
-                                registrationEnd.required = false;
-                            }
-                        } else {
-                            toToggle.forEach(function(el){ el.classList.remove('hidden'); });
-                            if(recurringField) recurringField.classList.remove('hidden');
-                            recurringWeekdayWrapper?.classList.add('hidden');
-                            if (recurringWeekday) {
-                                recurringWeekday.required = false;
-                            }
-                            if (window.applyRecurringCancellationVisibility) {
-                                window.applyRecurringCancellationVisibility(recurring);
-                            }
-                            if(startDate) {
-                                startDate.required = true;
-                            }
-                            if(endDate) {
-                                endDate.required = true;
-                            }
-                            if(registrationStart) {
-                                registrationStart.required = true;
-                            }
-                            if(registrationEnd) {
-                                registrationEnd.required = true;
-                            }
+                        var isRecurring = recurring.checked;
+                        toToggle.forEach(el => el.classList.toggle('hidden', isRecurring));
+                        recurrenceFields.classList.toggle('hidden', !isRecurring);
+                        recurrenceFields.querySelectorAll('input, select').forEach(field => {
+                            field.required = isRecurring;
+                            field.disabled = !isRecurring;
+                        });
+                        [endDate, registrationStart, registrationEnd].filter(Boolean).forEach(field => {
+                            field.required = !isRecurring;
+                            field.disabled = isRecurring;
+                        });
+                        if (window.applyRecurringCancellationVisibility) {
+                            window.applyRecurringCancellationVisibility(recurring);
                         }
 
                         syncCancellationVisibility();

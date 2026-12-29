@@ -7,13 +7,21 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-it('loads the bundled background when no uploaded background is available', function () {
+it('keeps the minimum height on the content so the background can grow with the page', function () {
     $html = Blade::render('<x-page-wrapper page="Background test">Test content</x-page-wrapper>');
 
     expect($html)
-        ->toContain("url('".asset('images/zijpalm_background.jpg')."')")
-        ->and($html)
-        ->toContain('min-h-[calc(100vh_-_4rem)] bg-cover bg-top bg-no-repeat');
+        ->toContain("url('".asset('images/zijpalm_background.jpg')."'); bottom: -4%;")
+        ->toContain('class="relative min-h-[calc(100vh_-_4rem)] w-full p-4 lg:p-6"');
+});
+
+it('does not trim the default edge from a different uploaded background', function () {
+    Storage::fake('public')->put('content/custom.jpg', 'image');
+    \App\Models\Content::create(['name' => 'background', 'type' => 'file', 'filePath' => 'content/custom.jpg']);
+
+    $html = Blade::render('<x-page-wrapper page="Background test">Test content</x-page-wrapper>');
+
+    expect($html)->toContain("url('/storage/content/custom.jpg'); bottom: 0;");
 });
 
 it('renders success notifications as compact accessible pills', function () {

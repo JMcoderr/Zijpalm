@@ -16,7 +16,7 @@
         <div id="header" style="padding: 20px; background-color: #96c8e6; width: 100%; max-width: 100%; box-sizing: border-box;">
             <div id="inner" style="margin: 0 auto; max-width: 400px; width: 100%;">
                 <div id="logo" style="margin: 0 auto; text-align: center;">
-                    <img src="{{ \App\Support\ConfiguredSiteUrl::generator()->asset('images/zijpalm-mail-logo.png') }}" alt="Logo Zijpalm" width="240" style="display: block; width: 240px; height: auto; max-width: 100%; margin: 4px auto;">
+                    <img src="{{ \App\Support\ConfiguredSiteUrl::generator()->to('images/zijpalm-mail-logo.png') }}" alt="Logo Zijpalm" width="240" style="display: block; width: 240px; height: auto; max-width: 100%; margin: 4px auto;">
                 </div>
                 @if(!$hideGreeting && !empty($user))
                     <p style="margin-bottom: 15px;">Beste {{ $user->name }},</p>

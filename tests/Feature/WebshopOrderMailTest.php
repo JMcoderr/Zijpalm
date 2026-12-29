@@ -219,7 +219,19 @@ it('keeps applications pending through Mollie statuses and restores late paid re
     expect($payment->fresh()->status)->toBe(PaymentStatus::paid)
         ->and($application->fresh()->status)->toBe($capacityAvailable ? \App\ApplicationStatus::Active : \App\ApplicationStatus::Reserve);
 
-    Mail::assertSent(\App\Mail\PaymentFailed::class);
+    Mail::assertSent(\App\Mail\PaymentFailed::class, function ($mail) {
+        $body = json_decode($mail->content()->with['jsonBody'], true, flags: JSON_THROW_ON_ERROR)['body'];
+
+        expect($body)->toContain(
+            '<p>Je betaling is helaas niet gelukt.</p>',
+            '<p>Wil je je afmelden en opnieuw aanmelden en kijken of het dan wel lukt.</p>',
+            '<p>Mocht het na een nieuwe poging nog niet lukken neem dan contact met ons op.</p>',
+            'Met vriendelijke groet,',
+            'Het Bestuur',
+        )->not->toContain('Wil je nogmaals proberen je aan te melden?');
+
+        return true;
+    });
     Mail::assertSent(\App\Mail\ActivityApplied::class, fn ($mail) => $mail->reserve === !$capacityAvailable);
 })->with([
     'capacity is available' => true,

@@ -15,7 +15,7 @@
                                     {{ $activity->type === \App\ActivityType::Weekly ? ucfirst($activity->start->locale('nl')->dayName) : formatDate($activity->start) }}
                                     @if($activity->location)<br>{{ $activity->location }}@endif
                                 </p>
-                                <p style="margin: 10px 0 0; font-size: 14px; color: #054b70; word-break: break-all; overflow-wrap: anywhere;">{{ $urls->route('activity.show', $activity) }}</p>
+                                <p style="margin: 10px 0 0; font-size: 14px; color: #054b70; word-break: break-all; overflow-wrap: anywhere;">{{ $plainAddress($urls->route('activity.show', $activity)) }}</p>
                             </td>
                         </tr>
                     @endforeach
@@ -37,14 +37,14 @@
                                 {{ formatPrice($product->price) }}
                                 @if($product->pickupLocation)<br>{{ $product->pickupLocation }}@endif
                             </p>
-                            <p style="margin: 10px 0 0; font-size: 14px; color: #054b70; word-break: break-all; overflow-wrap: anywhere;">{{ $urls->route('product.show', $product) }}</p>
+                            <p style="margin: 10px 0 0; font-size: 14px; color: #054b70; word-break: break-all; overflow-wrap: anywhere;">{{ $plainAddress($urls->route('product.show', $product)) }}</p>
                         </td>
                     </tr>
                 @endforeach
             </table>
         @endif
         <p style="margin: 20px 0; padding: 12px 0; border-top: 1px solid #6fa7c5; border-bottom: 1px solid #6fa7c5; font-size: 14px;">
-            De links staan als gewone tekst in deze mail. Kopieer de gewenste link naar de adresbalk van je browser, of ga naar {{ $urls->to('/') }}.
+            De links staan als gewone tekst in deze mail. Kopieer de gewenste link naar de adresbalk van je browser, of ga naar {{ $plainAddress($urls->to('/')) }}.
         </p>
     </div>
 </x-layouts.mail.header>
