@@ -1,9 +1,9 @@
-<x-layouts.auth>
+<x-layouts.charity
+    :title="__('Lief & Leed-instellingen')"
+    :description="__('Pas de link aan die op de openbare Lief & Leed-pagina bij Deelnemers staat.')"
+    compact
+>
     <div class="space-y-6">
-        <x-auth-header
-            :title="__('Lief & Leed-instellingen')"
-            :description="__('Pas de link aan die op de openbare Lief & Leed-pagina bij Deelnemers staat.')"
-        />
         <x-auth-session-status :status="session('status')" />
 
         <form method="POST" action="{{ route('charity.settings.participant-link.update') }}" class="space-y-3">
@@ -50,6 +50,5 @@
             Huidige deelnemerslink openen
         </a>
 
-        <flux:button :href="route('charity.login')" class="w-full">Terug naar Lief &amp; Leed</flux:button>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

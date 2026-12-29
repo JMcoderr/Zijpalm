@@ -1,10 +1,5 @@
-<x-layouts.auth>
+<x-layouts.charity :title="__('Betaaloverzicht')" :description="__('Goedgekeurde aanvragen die klaarstaan voor verdere verwerking.')">
     <div class="space-y-6">
-        <x-auth-header
-            :title="__('Betaaloverzicht')"
-            :description="__('Goedgekeurde aanvragen die klaarstaan voor verdere verwerking.')"
-        />
-
         @if (session('status'))
             <p class="rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">{{ session('status') }}</p>
         @endif
@@ -231,12 +226,6 @@
             {{ $requests->links() }}
         @endif
 
-        <a
-            href="{{ route('charity.login') }}"
-            class="inline-flex w-full items-center justify-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50"
-        >
-            Terug naar Lief & Leed
-        </a>
         <form method="get" action="{{ route('charity.requests.payment-report') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">Betaalde aanvragen exporteren</h2>
             <p class="text-sm text-zinc-700">Filter op betaaldatum. Laat beide datums leeg om alles te exporteren.</p>
@@ -247,4 +236,4 @@
             <flux:button type="submit" class="w-full">Download Excel</flux:button>
         </form>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

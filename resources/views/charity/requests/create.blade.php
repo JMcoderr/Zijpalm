@@ -1,10 +1,9 @@
-<x-layouts.auth>
+<x-layouts.charity
+    :title="__('Lief & Leed-aanvraag')"
+    :description="__('Vul de gegevens in om een aanvraag voor een lid te doen.')"
+    compact
+>
     <div class="space-y-6">
-        <x-auth-header
-            :title="__('Lief & Leed-aanvraag')"
-            :description="__('Vul de gegevens in om een aanvraag voor een lid te doen.')"
-        />
-
         @if (session('status'))
             <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
                 {{ session('status') }}
@@ -116,11 +115,5 @@
             </button>
         </form>
 
-        <a
-            href="{{ route('charity.login') }}"
-            class="inline-flex w-full items-center justify-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50"
-        >
-            Terug naar Lief & Leed
-        </a>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

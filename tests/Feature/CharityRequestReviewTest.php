@@ -133,18 +133,24 @@ it('shows only pending requests and keeps the review page out of caches', functi
         ->and($response->headers->hasCacheControlDirective('private'))->toBeTrue();
 });
 
-it('shows the review link only to an active charity admin', function () {
+it('shows only role-appropriate links in the charity navigation', function () {
     $this->withSession(charityReviewSession('employee@example.test'))
-        ->get(route('charity.login'))
+        ->get(route('charity.requests.create'))
         ->assertOk()
-        ->assertDontSee(route('charity.requests.review'));
+        ->assertSee(route('charity.logout'))
+        ->assertDontSee(route('charity.requests.review'))
+        ->assertDontSee(route('charity.guide'));
 
     CharityAdmin::create(['employee' => 'admin@example.test']);
 
     $this->withSession(charityReviewSession())
-        ->get(route('charity.login'))
+        ->get(route('charity.requests.create'))
         ->assertOk()
         ->assertSee(route('charity.requests.review'))
+        ->assertSee(route('charity.guide'))
+        ->assertSee(route('charity.settings'))
+        ->assertDontSee(route('charity.members.index'))
+        ->assertDontSee(route('charity.admins.index'))
         ->assertDontSee(route('charity.requests.payment-overview'));
 
     $superadmin = CharityAdmin::create(['employee' => 'super@example.test']);
@@ -152,9 +158,12 @@ it('shows the review link only to an active charity admin', function () {
     $superadmin->save();
 
     $this->withSession(charityReviewSession('super@example.test'))
-        ->get(route('charity.login'))
+        ->get(route('charity.requests.create'))
         ->assertOk()
         ->assertSee(route('charity.requests.review'))
+        ->assertSee(route('charity.event-costs.index'))
+        ->assertSee(route('charity.members.index'))
+        ->assertSee(route('charity.admins.index'))
         ->assertSee(route('charity.requests.payment-overview'));
 });
 
