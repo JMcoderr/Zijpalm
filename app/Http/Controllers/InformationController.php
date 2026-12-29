@@ -65,11 +65,14 @@ class InformationController extends Controller
         $participants = Content::where('name', 'lief-en-leed-deelnemers')->first();
         $contact = Content::where('name', 'lief-en-leed-contact')->first();
         $participantsLink = CharitySetting::participantsLink();
-        $activeEventCosts = CharityEventCost::query()
-            ->active()
-            ->with('event:id,title')
-            ->get(['id', 'charity_event_id', 'amount'])
-            ->sortBy('event.title', SORT_NATURAL | SORT_FLAG_CASE);
+        $showCmsContributions = config('services.charity.show_cms_contributions') === true;
+        $activeEventCosts = $showCmsContributions
+            ? collect()
+            : CharityEventCost::query()
+                ->active()
+                ->with('event:id,title')
+                ->get(['id', 'charity_event_id', 'amount'])
+                ->sortBy('event.title', SORT_NATURAL | SORT_FLAG_CASE);
 
         return view('information.charity', compact(
             'banner',
@@ -78,6 +81,7 @@ class InformationController extends Controller
             'participants',
             'contact',
             'participantsLink',
+            'showCmsContributions',
             'activeEventCosts',
         ));
     }

@@ -563,13 +563,53 @@ class CharityRequestController extends Controller
         $validated = $validator->validated();
         $iban = strtoupper((string) preg_replace('/\s+/', '', $validated['iban']));
 
-        CharityRequest::query()->create([
+        $charityRequest = new CharityRequest([
             'requester_email' => $requesterEmail,
             'charity_member_id' => $member->id,
             'charity_event_cost_id' => $eventCost->id,
             'account_name' => trim($validated['account_name']),
             'iban' => $iban,
         ]);
+
+        if ($eventCost->event->service_milestone_months !== null
+            && config('services.charity.auto_approve_service_milestones') === true
+        ) {
+            $approved = DB::transaction(function () use ($member, $eventCost, $charityRequest): bool {
+                // Serialize requests for the same recipient, even when submitted against different tariff periods.
+                CharityMember::withTrashed()->lockForUpdate()->findOrFail($member->id);
+
+                $alreadyRequested = CharityRequest::query()
+                    ->where('charity_member_id', $member->id)
+                    ->whereRelation('eventCost', 'charity_event_id', $eventCost->charity_event_id)
+                    ->where('status', '!=', CharityRequestStatus::Rejected->value)
+                    ->exists();
+
+                if ($alreadyRequested) {
+                    return false;
+                }
+
+                $charityRequest->status = CharityRequestStatus::Accepted;
+                if (! $charityRequest->save()) {
+                    throw new \RuntimeException('The approved service milestone request could not be saved.');
+                }
+
+                return true;
+            });
+
+            if (! $approved) {
+                return back()
+                    ->withErrors(['charity_member_id' => 'Voor dit lid is al een aanvraag voor dit dienstjubileum ingediend.'])
+                    ->withInput($request->only(['charity_member_id', 'charity_event_cost_id']));
+            }
+
+            $response = redirect()
+                ->route('charity.requests.create')
+                ->with('status', 'Je aanvraag voor het dienstjubileum is automatisch goedgekeurd.');
+
+            return $this->notifyReviewedRequest($charityRequest, CharityRequestStatus::Accepted, null, $response);
+        }
+
+        $charityRequest->save();
 
         return redirect()
             ->route('charity.requests.create')
@@ -610,6 +650,15 @@ class CharityRequestController extends Controller
                 ? 'Aanvraag goedgekeurd.'
                 : 'Aanvraag afgewezen.');
 
+        return $this->notifyReviewedRequest($charityRequest, $status, $reason, $response);
+    }
+
+    private function notifyReviewedRequest(
+        CharityRequest $charityRequest,
+        CharityRequestStatus $status,
+        ?string $reason,
+        RedirectResponse $response,
+    ): RedirectResponse {
         // The decision is already saved, even if the mail server is unavailable.
         try {
             Mail::to($charityRequest->requester_email)->send(new CharityRequestReviewedMail(

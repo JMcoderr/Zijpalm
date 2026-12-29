@@ -6,7 +6,10 @@
         <section class="space-y-2 rounded-lg bg-zinc-50 p-4">
             <h2 class="font-semibold text-zinc-900">Kort samengevat</h2>
             <p class="text-sm text-zinc-700">
-                Een medewerker dient een aanvraag in. Een beheerder controleert en beoordeelt die aanvraag.
+                Een medewerker dient een aanvraag in. Een beheerder controleert en beoordeelt openstaande aanvragen.
+                @if (config('services.charity.auto_approve_service_milestones') === true)
+                    Een geldige aanvraag voor een dienstjubileum wordt automatisch goedgekeurd.
+                @endif
                 Een superbeheerder maakt daarna, als dat nodig is, een betaalbestand voor de bank.
                 De betaling zelf wordt altijd in de bankomgeving uitgevoerd.
             </p>
@@ -83,7 +86,12 @@
                 <li>4. Verandert een bedrag? Voeg een nieuwe periode met de nieuwe startdatum toe, zodat eerdere aanvragen hun oorspronkelijke bedrag behouden.</li>
             </ol>
             <p class="text-sm text-zinc-700">
-                Actieve bedragen verschijnen automatisch op de Lief &amp; Leed-pagina van Zijpalm en zijn beschikbaar bij nieuwe aanvragen.
+                Actieve bedragen zijn beschikbaar bij nieuwe aanvragen.
+                @if (config('services.charity.show_cms_contributions') === true)
+                    De openbare Lief &amp; Leed-pagina toont de tekst uit het CMS. Houd de lijst daar apart bij.
+                @else
+                    Ze verschijnen ook automatisch op de openbare Lief &amp; Leed-pagina van Zijpalm.
+                @endif
             </p>
         </section>
 

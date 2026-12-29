@@ -52,6 +52,22 @@ it('shows only the current rates on the Zijpalm charity page', function () {
         ->assertSeeText('47,50')->assertDontSeeText('31,25');
 });
 
+it('can show the stored CMS contributions instead of the generated rates', function () {
+    config(['services.charity.show_cms_contributions' => true]);
+    seedCharityPageContent();
+    Content::where('name', 'lief-en-leed-bijdragen')->update([
+        'text' => 'Voor 25 jaar in dienst geldt de bijdrage uit het testoverzicht.',
+    ]);
+    CharityEvent::create(['title' => 'Actief tarief voorbeeld'])
+        ->eventCosts()->create(['amount' => '37.50', 'start_date' => now()->subDay()]);
+
+    $this->get(route('information.charity'))
+        ->assertOk()
+        ->assertSeeText('Voor 25 jaar in dienst geldt de bijdrage uit het testoverzicht.')
+        ->assertDontSeeText('Actief tarief voorbeeld')
+        ->assertDontSeeText('37,50');
+});
+
 it('lets a charity admin change the public participants link from settings', function () {
     CharityAdmin::create(['employee' => 'admin@example.test']);
     $participantsLink = 'https://example.test/medewerkers/lief-en-leed';

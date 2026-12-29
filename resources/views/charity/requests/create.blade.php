@@ -9,6 +9,9 @@
                 {{ session('status') }}
             </p>
         @endif
+        @error('notification')
+            <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">{{ $message }}</p>
+        @enderror
 
         <form method="POST" action="{{ route('charity.requests.store') }}" class="space-y-5">
             @csrf

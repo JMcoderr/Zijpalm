@@ -1,12 +1,14 @@
 <?php
 
 use App\CharityRequestStatus;
+use App\Mail\CharityRequestReviewedMail;
 use App\Models\CharityEvent;
 use App\Models\CharityEventCost;
 use App\Models\CharityMember;
 use App\Models\CharityRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
@@ -105,7 +107,9 @@ it('links an active charity session to the request page', function () {
         ->assertSee(route('charity.requests.create'));
 });
 
-it('checks the recipient service milestone in the Dutch calendar before storing a request', function (string $now, ?string $startDate, ?string $error) {
+it('checks the Dutch milestone window before storing or automatically approving a request', function (bool $autoApprove, string $now, ?string $startDate, ?string $error) {
+    config(['services.charity.auto_approve_service_milestones' => $autoApprove]);
+    Mail::fake();
     $this->travelTo(\Carbon\CarbonImmutable::parse($now, 'UTC'));
     $event = CharityEvent::create(['title' => '25 jaar in dienst', 'service_milestone_months' => 300]);
     $eventCost = $event->eventCosts()->create(['amount' => '25.00', 'start_date' => now()->subDay()]);
@@ -123,14 +127,25 @@ it('checks the recipient service milestone in the Dutch calendar before storing 
     if ($error !== null) {
         $response->assertSessionHasErrors(['charity_event_cost_id' => $error]);
         $this->assertDatabaseCount('charity_requests', 0);
+        Mail::assertNothingSent();
     } else {
         $response->assertRedirect(route('charity.requests.create'))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('charity_requests', [
             'charity_member_id' => $member->id,
-            'status' => CharityRequestStatus::Pending->value,
+            'status' => $autoApprove ? CharityRequestStatus::Accepted->value : CharityRequestStatus::Pending->value,
         ]);
+
+        if ($autoApprove) {
+            $response->assertSessionHas('status', 'Je aanvraag voor het dienstjubileum is automatisch goedgekeurd.');
+            Mail::assertSent(CharityRequestReviewedMail::class, fn ($mail) => $mail->approved && $mail->hasTo('employee@example.test'));
+        } else {
+            Mail::assertNothingSent();
+        }
     }
 })->with([
+    'manual review' => [false],
+    'automatic approval' => [true],
+])->with([
     'one second before the window' => ['2025-12-30 22:59:59', '2001-03-31', 'Je kunt een dienstjubileum aanvragen vanaf drie maanden ervoor tot drie maanden erna.'],
     'first Dutch day in the window' => ['2025-12-30 23:00:00', '2001-03-31', null],
     'last Dutch day in a shorter month' => ['2026-06-30 21:59:59', '2001-03-31', null],
@@ -138,7 +153,50 @@ it('checks the recipient service milestone in the Dutch calendar before storing 
     'unknown start date' => ['2026-03-31 12:00:00', null, 'Er is geen datum indiensttreding bekend. Vraag de beheerder om die aan te vullen.'],
 ]);
 
+it('does not automatically approve a duplicate milestone across different tariff periods', function (CharityRequestStatus $priorStatus) {
+    config(['services.charity.auto_approve_service_milestones' => true]);
+    Mail::fake();
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-03-31 12:00:00', 'UTC'));
+    $event = CharityEvent::create(['title' => '25 jaar in dienst', 'service_milestone_months' => 300]);
+    $oldCost = $event->eventCosts()->create(['amount' => '25.00', 'start_date' => now()->subMonth(), 'end_date' => now()->subDay()]);
+    $newCost = $event->eventCosts()->create(['amount' => '30.00', 'start_date' => now()->subDay()]);
+    $member = CharityMember::create(['full_name' => 'Example Recipient', 'years_of_service' => '2001-03-31']);
+    $prior = new CharityRequest([
+        'charity_member_id' => $member->id,
+        'charity_event_cost_id' => $oldCost->id,
+        'requester_email' => 'another@example.test',
+    ]);
+    $prior->status = $priorStatus;
+    $prior->save();
+
+    $response = $this->withSession([
+        'charity_magic' => ['email' => 'employee@example.test', 'expires_at' => now()->addHour()->timestamp],
+    ])->post(route('charity.requests.store'), [
+        'charity_member_id' => $member->id,
+        'charity_event_cost_id' => $newCost->id,
+        'account_name' => 'Example Recipient',
+        'iban' => 'NL91ABNA0417164300',
+    ]);
+
+    if ($priorStatus === CharityRequestStatus::Rejected) {
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('charity_requests', [
+            'charity_event_cost_id' => $newCost->id,
+            'status' => CharityRequestStatus::Accepted->value,
+        ]);
+    } else {
+        $response->assertSessionHasErrors('charity_member_id')->assertSessionMissing('_old_input.iban');
+        $this->assertDatabaseCount('charity_requests', 1);
+        Mail::assertNothingSent();
+    }
+})->with([
+    'pending request' => CharityRequestStatus::Pending,
+    'paid request' => CharityRequestStatus::Paid,
+    'rejected request' => CharityRequestStatus::Rejected,
+]);
+
 it('stores a pending request using the verified session email', function () {
+    config(['services.charity.auto_approve_service_milestones' => true]);
     $event = CharityEvent::create(['title' => 'Active occasion']);
     $eventCost = CharityEventCost::create([
         'charity_event_id' => $event->id,

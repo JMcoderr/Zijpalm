@@ -46,6 +46,8 @@ return [
 
     'charity' => [
         'participants_url' => 'https://82393.afasinsite.nl/hrm-a-z/lief-en-leed',
+        'show_cms_contributions' => env('CHARITY_SHOW_CMS_CONTRIBUTIONS', false),
+        'auto_approve_service_milestones' => env('CHARITY_AUTO_APPROVE_SERVICE_MILESTONES', false),
     ],
 
     'mailjet' => [
