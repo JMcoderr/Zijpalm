@@ -233,6 +233,7 @@ it('shows only accepted payment details on a private uncached admin page', funct
         ->assertSee('GB82WEST12345698765432')
         ->assertSee('Second Approved Payee')
         ->assertSee('Voorbereiding SEPA-export')
+        ->assertSeeTextInOrder(['Alleen downloaden betaalt niemand.', 'upload het in de bankomgeving', 'Klik dan pas hier op'])
         ->assertSee(route('charity.requests.payment-details'))
         ->assertSeeText('Aantal goedgekeurd: 2')
         ->assertSeeText('Ontvangergegevens en bedrag geldig: 2')
