@@ -10,5 +10,5 @@
         ]"
         :selected="old('recurrence_frequency', $activity?->recurrence_frequency?->value ?? 'week')"
         :required="$isRecurring" />
-    <p class="col-span-2 px-2 text-sm">De startdatum is de eerste datum in de reeks. De website toont steeds de volgende datum, zonder aparte inschrijvingen te openen.</p>
+    <p class="col-span-2 px-2 text-sm">Kies bij een wekelijkse activiteit een startdatum op de gewenste weekdag. Start je op dinsdag, dan blijft de activiteit op dinsdag. De website toont steeds de volgende datum, zonder aparte inschrijvingen te openen.</p>
 </div>
