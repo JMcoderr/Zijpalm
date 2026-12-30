@@ -117,12 +117,12 @@ it('shows only pending requests and keeps the review page out of caches', functi
         ->get(route('charity.requests.review'));
 
     $response->assertOk()
-        ->assertSee('Aanvraag #'.$this->request->id)
+        ->assertSeeText('Aanvraag #'.$this->request->id)
         ->assertSee('Support event')
         ->assertSee('employee@example.test')
         ->assertSee('Example Recipient')
         ->assertSee('125,50')
-        ->assertDontSee('Aanvraag #'.$acceptedRequest->id)
+        ->assertDontSee('another-employee@example.test')
         ->assertDontSee('private-recipient@example.test')
         ->assertDontSee('1985-04-12')
         ->assertDontSee('Private Account')
@@ -132,6 +132,21 @@ it('shows only pending requests and keeps the review page out of caches', functi
 
     expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue()
         ->and($response->headers->hasCacheControlDirective('private'))->toBeTrue();
+});
+
+it('filters paid requests by status, email or request number, and occasion without exposing bank details', function () {
+    CharityAdmin::create(['employee' => 'admin@example.test']);
+    $this->request->forceFill(['status' => CharityRequestStatus::Paid, 'paid_at' => '2026-12-24 10:00:00'])->save();
+    $other = CharityEvent::create(['title' => 'Other event']);
+    $url = route('charity.requests.review', ['status' => 'paid', 'zoek' => 'employee@example.test']);
+
+    $this->withSession(charityReviewSession())->get($url)
+        ->assertOk()->assertSeeText('24-12-2026')->assertSeeText('Example Recipient')
+        ->assertDontSee('NL91ABNA0417164300')->assertDontSee(route('charity.requests.review.update', $this->request));
+    $this->get(route('charity.requests.review', ['status' => 'paid', 'zoek' => $this->request->id]))
+        ->assertOk()->assertSeeText('Example Recipient');
+    $this->get(route('charity.requests.review', ['status' => 'paid', 'zoek' => $this->request->id, 'gelegenheid' => $other->id]))
+        ->assertOk()->assertDontSeeText('Example Recipient')->assertSeeText('Geen aanvragen gevonden');
 });
 
 it('shows only role-appropriate links in the charity navigation', function () {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\CharityRequestStatus;
 use App\Mail\CharityRequestReviewedMail;
+use App\Models\CharityEvent;
 use App\Models\CharityEventCost;
 use App\Models\CharityMember;
 use App\Models\CharityPaymentBatch;
@@ -31,8 +32,24 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class CharityRequestController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $statuses = [
+            CharityRequestStatus::Pending->value => 'In behandeling',
+            CharityRequestStatus::Rejected->value => 'Afgewezen',
+            CharityRequestStatus::Accepted->value => 'Goedgekeurd',
+            CharityRequestStatus::Exported->value => 'Geëxporteerd',
+            CharityRequestStatus::Paid->value => 'Betaald',
+        ];
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::enum(CharityRequestStatus::class)],
+            'zoek' => ['nullable', 'string', 'max:255'],
+            'gelegenheid' => ['nullable', 'integer', Rule::exists(CharityEvent::class, 'id')],
+        ]);
+        $status = $filters['status'] ?? CharityRequestStatus::Pending->value;
+        $search = trim($filters['zoek'] ?? '');
+        $eventId = isset($filters['gelegenheid']) ? (int) $filters['gelegenheid'] : null;
+
         // Load only the details needed for review; bank data stays out of this page.
         $requests = CharityRequest::query()
             ->select([
@@ -42,18 +59,43 @@ class CharityRequestController extends Controller
                 'charity_event_cost_id',
                 'status',
                 'created_at',
+                'paid_at',
             ])
-            ->where('status', CharityRequestStatus::Pending->value)
+            ->where('status', $status)
             ->with([
                 'member' => static fn ($query) => $query->withTrashed()->select(['id', 'full_name', 'name']),
                 'eventCost:id,charity_event_id,amount',
                 'eventCost.event:id,title',
-            ])
+            ]);
+
+        if ($search !== '') {
+            $requests->where(function ($query) use ($search): void {
+                $query->whereLike('requester_email', "%{$search}%");
+                if (ctype_digit($search) && filter_var($search, FILTER_VALIDATE_INT) !== false) {
+                    $query->orWhere('id', (int) $search);
+                }
+            });
+        }
+
+        if ($eventId !== null) {
+            $requests->whereRelation('eventCost', 'charity_event_id', $eventId);
+        }
+
+        $requests = $requests
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
 
         return response()
-            ->view('charity.requests.index', ['requests' => $requests])
+            ->view('charity.requests.index', [
+                'requests' => $requests,
+                'statuses' => $statuses,
+                'status' => $status,
+                'search' => $search,
+                'eventId' => $eventId,
+                'events' => CharityEvent::query()->orderBy('title')->get(['id', 'title']),
+            ])
             ->header('Cache-Control', 'no-store, private');
     }
 

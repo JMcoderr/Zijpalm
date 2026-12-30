@@ -41,7 +41,7 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">3. Aanvragen beoordelen - gewone beheerder en superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Kies <strong>Beoordelen</strong> in het menu om de open aanvragen te bekijken.</li>
+                <li>1. Kies <strong>Beoordelen</strong> in het menu. Je begint bij <strong>In behandeling</strong>. Kies een andere status om eerdere aanvragen te zien, of zoek op aanvraagnummer, e-mailadres of gelegenheid.</li>
                 <li>2. Controleer het lid, de gelegenheid en het bedrag.</li>
                 <li>3. Kies <strong>Goedkeuren</strong> als alles klopt. Klopt de aanvraag niet? Open <strong>Afwijzen</strong>, vul eventueel een reden in en bevestig de afwijzing.</li>
             </ol>
@@ -90,7 +90,7 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">7. Beheerders toevoegen of verwijderen - alleen superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Kies <strong>Beheerders</strong> in het menu en voeg het werk-e-mailadres toe.</li>
+                <li>1. Kies <strong>Beheerders</strong> in het menu. Zoek en kies een actief lid of vul het werk-e-mailadres zelf in als iemand niet in de lijst staat.</li>
                 <li>2. De nieuwe beheerder vraagt zelf een inloglink aan met dat e-mailadres.</li>
                 <li>3. Trek gewone beheerrechten in als iemand geen beheerder meer mag zijn.</li>
             </ol>
