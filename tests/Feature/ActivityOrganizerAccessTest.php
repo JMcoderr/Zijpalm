@@ -141,6 +141,7 @@ it('calculates the next date from the first date in the series', function (Activ
 })->with([
     'every three days with today included' => [ActivityRecurrence::Day, 3, '2026-12-27', '2026-12-30', '2026-12-30'],
     'every two weeks' => [ActivityRecurrence::Week, 2, '2026-12-21', '2026-12-29', '2027-01-04'],
+    'every Tuesday across the year boundary' => [ActivityRecurrence::Week, 1, '2026-12-29', '2027-01-01', '2027-01-05'],
     'monthly without drift after February' => [ActivityRecurrence::Month, 1, '2026-01-31', '2026-03-01', '2026-03-31'],
     'every two months across a year boundary' => [ActivityRecurrence::Month, 2, '2026-11-30', '2026-12-29', '2027-01-30'],
     'yearly with a leap day anchor' => [ActivityRecurrence::Year, 1, '2024-02-29', '2027-03-01', '2028-02-29'],

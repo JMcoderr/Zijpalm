@@ -1,15 +1,13 @@
-<x-layouts.auth>
-    <div class="space-y-6">
-        <x-auth-header
-            :title="__('Lief & Leed: stap-voor-stap uitleg')"
-            :description="__('Een praktische handleiding voor gewone beheerders en superbeheerders.')"
-        />
-
+<x-layouts.charity
+    :title="__('Lief & Leed: stap-voor-stap uitleg')"
+    :description="__('Een praktische handleiding voor gewone beheerders en superbeheerders.')"
+>
+    <div class="max-w-3xl space-y-6">
         <section class="space-y-2 rounded-lg bg-zinc-50 p-4">
             <h2 class="font-semibold text-zinc-900">Kort samengevat</h2>
             <p class="text-sm text-zinc-700">
                 Een medewerker dient een aanvraag in. Een beheerder controleert en beoordeelt die aanvraag.
-                Een superbeheerder maakt daarna, als dat nodig is, een betaalbestand voor de bank.
+                Een beheerder maakt daarna, als dat nodig is, een betaalbestand voor de bank.
                 De betaling zelf wordt altijd in de bankomgeving uitgevoerd.
             </p>
         </section>
@@ -29,7 +27,7 @@
                 Dit kan een medewerker doen en dit kan ook door een beheerder worden gedaan.
             </p>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Kies <strong>Nieuwe aanvraag</strong>.</li>
+                <li>1. Kies <strong>Aanvragen</strong> in het menu.</li>
                 <li>2. Selecteer het juiste lid en de gelegenheid waarvoor de aanvraag is.</li>
                 <li>3. Vul de rekeningnaam en het IBAN van de ontvanger zorgvuldig in.</li>
                 <li>4. Controleer de gegevens en dien de aanvraag in. De aanvrager krijgt bericht nadat de aanvraag is beoordeeld.</li>
@@ -43,9 +41,9 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">3. Aanvragen beoordelen - gewone beheerder en superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Open <strong>Aanvragen beoordelen</strong> om de open aanvragen te bekijken.</li>
+                <li>1. Kies <strong>Beoordelen</strong> in het menu. Je begint bij <strong>In behandeling</strong>. Kies een andere status om eerdere aanvragen te zien, of zoek op aanvraagnummer, e-mailadres of gelegenheid.</li>
                 <li>2. Controleer het lid, de gelegenheid en het bedrag.</li>
-                <li>3. Kies <strong>Goedkeuren</strong> als alles klopt. Kies <strong>Afwijzen</strong> als de aanvraag niet klopt; een reden invullen is optioneel.</li>
+                <li>3. Kies <strong>Goedkeuren</strong> als alles klopt. Klopt de aanvraag niet? Open <strong>Afwijzen</strong>, vul eventueel een reden in en bevestig de afwijzing.</li>
             </ol>
             <p class="text-sm text-zinc-700">
                 Goedgekeurde aanvragen gaan naar het betaaloverzicht. Een afgewezen aanvraag komt daar niet in.
@@ -55,7 +53,7 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">4. De openbare deelnemerslink aanpassen - gewone beheerder en superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Open <strong>Lief & Leed-instellingen</strong>.</li>
+                <li>1. Kies <strong>Instellingen</strong> in het menu.</li>
                 <li>2. Vul de volledige deelnemerslink in, inclusief <code>https://</code>.</li>
                 <li>3. Sla de link op en open hem daarna via <strong>Huidige deelnemerslink openen</strong> om te controleren.</li>
             </ol>
@@ -65,7 +63,7 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">5. Leden beheren - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">5. Leden beheren</h2>
             <ul class="space-y-2 text-sm text-zinc-700">
                 <li>Voeg een lid handmatig toe of importeer het HR-Excelbestand (.xlsx). Het personeelsnummer staat in de kolom Mdw. Je kunt ook de ledenexport als sjabloon gebruiken: laat de kolomkoppen staan en laat alleen nieuwe leden met een uniek personeelsnummer in het bestand staan.</li>
                 <li>Voor een UTF-8-CSV gebruik je de kolommen <code>full_name,email,dob,years_of_service</code> en datums als <code>JJJJ-MM-DD</code>.</li>
@@ -76,9 +74,9 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">6. Gelegenheden en bedragen beheren</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Open <strong>Bedragen per gelegenheid</strong>. Voeg eerst een gelegenheid toe als die nog niet bestaat.</li>
+                <li>1. Kies <strong>Type aanvragen</strong> in het menu. Voeg eerst een gelegenheid toe als die nog niet bestaat.</li>
                 <li>Stel bij een dienstjubileum de diensttijd in maanden in. Aanvragen kan van drie maanden voor tot drie maanden na het jubileum van de ontvanger. Vul daarom ook de datum indiensttreding van het lid in.</li>
                 <li>2. Voeg daarna voor die gelegenheid een bedrag toe met de startdatum.</li>
                 <li>3. Vul eventueel een einddatum in. Die datum telt niet meer mee; laat het veld leeg als er geen einddatum is.</li>
@@ -92,7 +90,7 @@
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">7. Beheerders toevoegen of verwijderen - alleen superbeheerder</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
-                <li>1. Open <strong>Lief & Leed-beheerders</strong> en voeg het werk-e-mailadres toe.</li>
+                <li>1. Kies <strong>Beheerders</strong> in het menu. Zoek en kies een actief lid of vul het werk-e-mailadres zelf in als iemand niet in de lijst staat.</li>
                 <li>2. De nieuwe beheerder vraagt zelf een inloglink aan met dat e-mailadres.</li>
                 <li>3. Trek gewone beheerrechten in als iemand geen beheerder meer mag zijn.</li>
             </ol>
@@ -102,7 +100,7 @@
         </section>
 
         <section class="space-y-3 rounded-lg border border-zinc-200 p-4">
-            <h2 class="font-semibold text-zinc-900">8. Een betaalbestand maken - alleen superbeheerder</h2>
+            <h2 class="font-semibold text-zinc-900">8. Een betaalbestand maken</h2>
             <ol class="space-y-2 text-sm text-zinc-700">
                 <li>1. Open <strong>Betaaloverzicht</strong> en controleer of alle goedgekeurde aanvragen compleet zijn.</li>
                 <li>2. Vul de naam en het IBAN van de betaler in en kies de gewenste uitvoeringsdatum. Sla deze gegevens op.</li>
@@ -118,12 +116,11 @@
         <section class="space-y-2 rounded-lg bg-zinc-50 p-4">
             <h2 class="font-semibold text-zinc-900">Mis je een knop?</h2>
             <p class="text-sm text-zinc-700">
-                Gewone beheerders kunnen aanvragen beoordelen en de deelnemerslink aanpassen.
-                Leden, gelegenheden, bedragen, beheerders en betalingen zijn alleen beschikbaar voor superbeheerders.
+                Beheerders hebben toegang tot aanvragen, instellingen, leden, gelegenheden, bedragen en betalingen.
+                Alleen superbeheerders kunnen beheerrechten toekennen of intrekken.
                 Vraag een superbeheerder als je extra rechten nodig hebt.
             </p>
         </section>
 
-        <flux:button :href="route('charity.login')" class="w-full">Terug naar Lief &amp; Leed</flux:button>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

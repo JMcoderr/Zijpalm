@@ -175,6 +175,6 @@ it('sends the Mollie payment link with the annual invoice', function () {
             'Contributie: '.formatPrice(30.20),
             'Wekelijks zwemmen: '.formatPrice(12.30),
             'Totaal: '.formatPrice(42.50),
-            'https://payments.example.test/annual-invoice',
+            "Je kan via onderstaande link betalen.\nhttps://payments.example.test/annual-invoice",
         );
 });

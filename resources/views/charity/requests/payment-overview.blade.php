@@ -1,17 +1,19 @@
-<x-layouts.auth>
+<x-layouts.charity :title="__('Betaaloverzicht')" :description="__('Goedgekeurde aanvragen die klaarstaan voor verdere verwerking.')">
     <div class="space-y-6">
-        <x-auth-header
-            :title="__('Betaaloverzicht')"
-            :description="__('Goedgekeurde aanvragen die klaarstaan voor verdere verwerking.')"
-        />
-
         @if (session('status'))
             <p class="rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">{{ session('status') }}</p>
         @endif
 
-        <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="note">
-            Een export voert geen betaling uit en zet aanvragen op geëxporteerd. Bevestig een batch pas nadat de bank deze heeft verwerkt; daarna wordt de status betaald en worden de bankgegevens en het XML-bestand verwijderd.
-        </p>
+        <section class="space-y-2 rounded-lg bg-zinc-50 p-4" aria-labelledby="sepa-uitleg">
+            <h2 id="sepa-uitleg" class="font-semibold">Wat doe ik met het SEPA-bestand?</h2>
+            <p class="text-sm text-zinc-700">Het SEPA-bestand (.xml) is een betaalbestand voor de bank. Alleen downloaden betaalt niemand.</p>
+            <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-700">
+                <li>Vul hieronder de gegevens van de betaalrekening en de gewenste betaaldatum in. Sla ze op.</li>
+                <li>Download het betaalbestand en upload het in de bankomgeving. Controleer en keur de betalingen daar goed.</li>
+                <li>Heeft de bank de betalingen uitgevoerd? Klik dan pas hier op <strong>Bankbetaling bevestigen</strong>.</li>
+            </ol>
+            <p class="text-sm text-zinc-700">Na het downloaden staat de aanvraag op Geëxporteerd. Na je bevestiging staat die op Betaald en verwijdert Zijpalm het bestand en de bankgegevens bij de aanvraag.</p>
+        </section>
 
         @error('export')
             <p class="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{{ $message }}</p>
@@ -35,9 +37,8 @@
             <div>
                 <h2 class="font-semibold text-zinc-900">Voorbereiding SEPA-export</h2>
                 <p class="mt-1 text-sm text-zinc-700">
-                    Vul de naam, het IBAN en de gewenste uitvoeringsdatum in. Deze gegevens worden tijdelijk en versleuteld in je sessie bewaard.
-                    De bank kan de verwerking aanpassen op basis van de aanlevertijd en feestdagen.
-                    Na het opslaan kun je alle complete, goedgekeurde aanvragen in één export zetten. De export verandert de status naar geëxporteerd, maar voert geen betaling uit.
+                    Vul de naam van de rekeninghouder, het IBAN en de gewenste betaaldatum in. De bank kan de betaaldatum aanpassen, bijvoorbeeld op een feestdag.
+                    Na het opslaan kun je voor de goedgekeurde aanvragen één betaalbestand downloaden.
                 </p>
             </div>
 
@@ -132,7 +133,7 @@
                     @disabled(! $hasPaymentDebtorDetails || $requestsWithIncompletePaymentDetailsCount > 0)
                     class="inline-flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-400"
                 >
-                    Download SEPA XML
+                    Download betaalbestand (SEPA)
                 </button>
             </form>
         @else
@@ -231,12 +232,6 @@
             {{ $requests->links() }}
         @endif
 
-        <a
-            href="{{ route('charity.login') }}"
-            class="inline-flex w-full items-center justify-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50"
-        >
-            Terug naar Lief & Leed
-        </a>
         <form method="get" action="{{ route('charity.requests.payment-report') }}" class="space-y-4 rounded-lg border border-zinc-200 p-4">
             <h2 class="font-semibold text-zinc-900">Betaalde aanvragen exporteren</h2>
             <p class="text-sm text-zinc-700">Filter op betaaldatum. Laat beide datums leeg om alles te exporteren.</p>
@@ -247,4 +242,4 @@
             <flux:button type="submit" class="w-full">Download Excel</flux:button>
         </form>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

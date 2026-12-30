@@ -1,10 +1,5 @@
-<x-layouts.auth.card wide>
+<x-layouts.charity :title="__('Bedragen per gelegenheid')" :description="__('Bekijk de bedragen en de periodes waarin ze gelden.')">
     <div class="space-y-6">
-        <x-auth-header
-            :title="__('Bedragen per gelegenheid')"
-            :description="__('Bekijk de bedragen en de periodes waarin ze gelden.')"
-        />
-
         <x-auth-session-status :status="session('status')" />
 
         <div class="space-y-4 rounded-lg border border-zinc-200 p-4">
@@ -87,8 +82,5 @@
 
         {{ $eventCosts->links() }}
 
-        <flux:button variant="filled" :href="route('charity.login')" class="w-full">
-            Terug naar Lief &amp; Leed
-        </flux:button>
     </div>
-</x-layouts.auth.card>
+</x-layouts.charity>

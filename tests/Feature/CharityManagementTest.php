@@ -25,22 +25,17 @@ beforeEach(function () {
     ]);
 });
 
-it('keeps new management, imports and exports out of regular admin access', function () {
-    $member = CharityMember::create(['full_name' => 'Voorbeeldlid']);
-    $event = CharityEvent::create(['title' => 'Voorbeeld']);
-    $cost = $event->eventCosts()->create(['amount' => '20.00', 'start_date' => '2025-01-01']);
+it('reserves viewing, granting and revoking admin rights for superadmins', function () {
+    $other = CharityAdmin::create(['employee' => 'other@example.test']);
 
-    $this->post(route('charity.events.store'))->assertForbidden();
-    $this->patch(route('charity.event-costs.close', $cost))->assertForbidden();
-    $this->patch(route('charity.members.update', $member))->assertForbidden();
-    $this->post(route('charity.members.import'))->assertForbidden();
-    foreach (['charity.members.index', 'charity.members.export', 'charity.admins.index', 'charity.requests.payment-report'] as $name) {
-        $this->get(route($name))->assertForbidden();
-    }
+    $this->get(route('charity.admins.index'))->assertForbidden();
+    $this->post(route('charity.admins.store'), ['employee' => 'new@example.test'])->assertForbidden();
+    $this->delete(route('charity.admins.destroy', $other))->assertForbidden();
+    $this->assertDatabaseMissing('charity_admins', ['employee' => 'new@example.test']);
+    $this->assertDatabaseHas('charity_admins', ['employee' => $other->employee]);
 });
 
 it('renames an occasion and closes its period without changing the existing amount', function () {
-    $this->admin->forceFill(['super' => now()])->save();
     $overview = route('charity.event-costs.index');
     $this->post(route('charity.events.store'), ['title' => 'Geboorte'])->assertRedirect($overview);
     $event = CharityEvent::query()->sole();
@@ -69,7 +64,6 @@ it('renames an occasion and closes its period without changing the existing amou
 });
 
 it('adds and edits a member and can restore them without deleting history', function () {
-    $this->admin->forceFill(['super' => now()])->save();
     $index = route('charity.members.index');
     $this->get($index)->assertOk()->assertSeeText('Leden importeren');
     $this->post(route('charity.members.store'), ['full_name' => 'Nieuw lid', 'personnel_number' => '00042'])->assertRedirect($index);
@@ -124,6 +118,22 @@ it('grants and revokes ordinary admin rights without allowing superadmin removal
     $this->delete(route('charity.admins.destroy', $new))->assertRedirect($index);
     $this->assertModelExists($this->admin);
     $this->assertModelMissing($new);
+});
+
+it('lets superadmins grant ordinary rights using an active member record', function () {
+    $member = CharityMember::create(['full_name' => 'Testlid', 'email' => 'member@example.test', 'personnel_number' => '0042']);
+    $archived = CharityMember::create(['full_name' => 'Oud lid', 'email' => 'archived@example.test']);
+    $archived->delete();
+    $this->admin->forceFill(['super' => now()])->save();
+    $index = route('charity.admins.index');
+    $store = route('charity.admins.store');
+
+    $this->get(route('charity.admins.index', ['zoek' => '0042']))
+        ->assertOk()->assertSeeText('Testlid')->assertDontSeeText('Oud lid');
+    $this->post($store, ['member_id' => $archived->id])->assertSessionHasErrors('member_id');
+    $this->post($store, ['member_id' => $member->id, 'super' => now()])->assertRedirect($index);
+    $this->assertDatabaseHas('charity_admins', ['employee' => 'member@example.test', 'super' => null]);
+    $this->post($store, ['member_id' => $member->id])->assertSessionHasErrors('member_id');
 });
 
 it('imports the HR Excel layout and refuses duplicate personnel numbers without adding partial rows', function () {

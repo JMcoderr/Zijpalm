@@ -13,15 +13,14 @@ use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
-it('takes a Lief & Leed request from an emailed login link to payment confirmation', function () {
+it('lets a regular Lief & Leed administrator take a request from review through payment confirmation', function () {
     config(['services.charity_magic_links.allowed_domains' => ['example.test']]);
     Mail::fake();
 
     $member = CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => 'member@example.test']);
     $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
     $cost = $event->eventCosts()->create(['amount' => '37.50', 'start_date' => now()->subDay()]);
-    $superadmin = CharityAdmin::create(['employee' => 'super@example.test']);
-    $superadmin->forceFill(['super' => now()])->save();
+    $admin = CharityAdmin::create(['employee' => 'admin@example.test']);
 
     $signIn = function (string $email): void {
         $this->post(route('charity.magic.send'), ['email' => $email])
@@ -48,7 +47,7 @@ it('takes a Lief & Leed request from an emailed login link to payment confirmati
     $this->get(route('charity.requests.review'))->assertForbidden();
     $this->post(route('charity.logout'))->assertRedirect(route('charity.login'));
 
-    $signIn($superadmin->employee);
+    $signIn($admin->employee);
     $this->patch(route('charity.requests.review.update', $request), [
         'status' => CharityRequestStatus::Accepted->value,
     ])->assertRedirect(route('charity.requests.review'))->assertSessionHas('status', 'Aanvraag goedgekeurd.');
@@ -66,6 +65,8 @@ it('takes a Lief & Leed request from an emailed login link to payment confirmati
     expect($download->streamedContent())->toContain('<CtrlSum>37.50</CtrlSum>')
         ->and($request->fresh()->status)->toBe(CharityRequestStatus::Exported)
         ->and($request->fresh()->paid_at)->toBeNull();
+
+    $this->get(route('charity.requests.payment-batches.download', $batch))->assertOk()->assertDownload();
 
     $this->post(route('charity.requests.payment-batches.confirm', $batch))
         ->assertRedirect(route('charity.requests.payment-overview'))

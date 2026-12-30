@@ -1,6 +1,5 @@
-<x-layouts.auth>
+<x-layouts.charity :title="__('Lid bewerken')" :description="__('Wijzig de gegevens van dit Lief & Leed-lid.')" compact>
     <div class="space-y-6">
-        <x-auth-header :title="__('Lid bewerken')" :description="__('Wijzig de gegevens van dit Lief & Leed-lid.')" />
         <form method="POST" action="{{ route('charity.members.update', $member) }}" class="space-y-3">
             @csrf
             @method('PATCH')
@@ -15,4 +14,4 @@
         </form>
         <flux:button :href="route('charity.members.index')" class="w-full">Terug naar leden</flux:button>
     </div>
-</x-layouts.auth>
+</x-layouts.charity>

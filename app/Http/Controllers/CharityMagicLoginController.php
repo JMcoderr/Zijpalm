@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Mail\CharityMagicLinkMail;
-use App\Models\CharityAdmin;
 use App\Rules\AllowedCharityEmailDomain;
 use App\Services\CharityMagicLinkService;
 use App\Services\CharitySessionService;
@@ -17,15 +16,8 @@ class CharityMagicLoginController extends Controller
 {
     public function show(Request $request, CharitySessionService $charitySession): View
     {
-        $activeEmail = $charitySession->activeEmail($request);
-        $admin = $activeEmail === null
-            ? null
-            : CharityAdmin::query()->where('employee', $activeEmail)->first();
-
         return view('charity.auth.login', [
-            'activeEmail' => $activeEmail,
-            'isAdmin' => $admin !== null,
-            'isSuperAdmin' => $admin?->hasSuperAccess() ?? false,
+            'activeEmail' => $charitySession->activeEmail($request),
         ]);
     }
 

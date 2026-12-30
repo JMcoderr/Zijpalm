@@ -22,17 +22,9 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
         Route::get('instellingen', [CharitySettingsController::class, 'edit'])->name('settings');
         Route::put('instellingen/deelnemerslink', [CharitySettingsController::class, 'update'])
             ->name('settings.participant-link.update');
-    });
 
-    Route::get('gelegenheden/bedragen', [CharityEventCostController::class, 'index'])
-        ->middleware('charity.super')
-        ->name('event-costs.index');
-
-    Route::post('gelegenheden/bedragen', [CharityEventCostController::class, 'store'])
-        ->middleware('charity.super')
-        ->name('event-costs.store');
-
-    Route::middleware('charity.super')->group(function () {
+        Route::get('gelegenheden/bedragen', [CharityEventCostController::class, 'index'])->name('event-costs.index');
+        Route::post('gelegenheden/bedragen', [CharityEventCostController::class, 'store'])->name('event-costs.store');
         Route::post('gelegenheden', [CharityEventController::class, 'store'])->name('events.store');
         Route::patch('gelegenheden/{charityEvent}', [CharityEventController::class, 'update'])->name('events.update');
         Route::patch('gelegenheden/bedragen/{charityEventCost}/afsluiten', [CharityEventCostController::class, 'close'])->name('event-costs.close');
@@ -45,11 +37,12 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
         Route::patch('leden/{charityMember}', [CharityMemberController::class, 'update'])->withTrashed()->name('members.update');
         Route::delete('leden/{charityMember}', [CharityMemberController::class, 'archive'])->name('members.archive');
         Route::patch('leden/{charityMember}/herstellen', [CharityMemberController::class, 'restore'])->withTrashed()->name('members.restore');
+    });
 
+    Route::middleware('charity.super')->group(function () {
         Route::get('beheerders', [CharityAdminController::class, 'index'])->name('admins.index');
         Route::post('beheerders', [CharityAdminController::class, 'store'])->name('admins.store');
         Route::delete('beheerders/{charityAdmin}', [CharityAdminController::class, 'destroy'])->name('admins.destroy');
-        Route::get('aanvragen/betaaloverzicht/rapport', [CharityExportController::class, 'payments'])->name('requests.payment-report');
     });
 
     Route::get('aanvragen', [CharityRequestController::class, 'create'])
@@ -66,25 +59,12 @@ Route::prefix('lief-en-leed')->name('charity.')->controller(CharityMagicLoginCon
 
         Route::patch('aanvragen/{charityRequest}/beoordeling', [CharityRequestController::class, 'update'])
             ->name('requests.review.update');
+
+        Route::get('aanvragen/betaaloverzicht', [CharityRequestController::class, 'paymentOverview'])->name('requests.payment-overview');
+        Route::get('aanvragen/betaaloverzicht/rapport', [CharityExportController::class, 'payments'])->name('requests.payment-report');
+        Route::post('aanvragen/betaaloverzicht/gegevens', [CharityRequestController::class, 'storePaymentDebtorDetails'])->name('requests.payment-details');
+        Route::post('aanvragen/betaaloverzicht/export', [CharityRequestController::class, 'exportPaymentBatch'])->name('requests.payment-export');
+        Route::get('aanvragen/betaaloverzicht/batches/{charityPaymentBatch}/download', [CharityRequestController::class, 'downloadPaymentBatch'])->name('requests.payment-batches.download');
+        Route::post('aanvragen/betaaloverzicht/batches/{charityPaymentBatch}/betaald', [CharityRequestController::class, 'confirmPaymentBatch'])->name('requests.payment-batches.confirm');
     });
-
-    Route::get('aanvragen/betaaloverzicht', [CharityRequestController::class, 'paymentOverview'])
-        ->middleware('charity.super')
-        ->name('requests.payment-overview');
-
-    Route::post('aanvragen/betaaloverzicht/gegevens', [CharityRequestController::class, 'storePaymentDebtorDetails'])
-        ->middleware('charity.super')
-        ->name('requests.payment-details');
-
-    Route::post('aanvragen/betaaloverzicht/export', [CharityRequestController::class, 'exportPaymentBatch'])
-        ->middleware('charity.super')
-        ->name('requests.payment-export');
-
-    Route::get('aanvragen/betaaloverzicht/batches/{charityPaymentBatch}/download', [CharityRequestController::class, 'downloadPaymentBatch'])
-        ->middleware('charity.super')
-        ->name('requests.payment-batches.download');
-
-    Route::post('aanvragen/betaaloverzicht/batches/{charityPaymentBatch}/betaald', [CharityRequestController::class, 'confirmPaymentBatch'])
-        ->middleware('charity.super')
-        ->name('requests.payment-batches.confirm');
 });

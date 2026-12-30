@@ -154,6 +154,28 @@ it('lets admins set an intern end date without blocking password setup before th
     expect(User::withTrashed()->find($intern->id))->not->toBeNull();
 });
 
+it('allows only admins to change or clear an existing intern end date', function () {
+    $admin = User::factory()->admin()->create();
+    $intern = User::factory()->create([
+        'type' => UserType::Stagiair,
+        'membership_start_date' => now()->addDays(2)->toDateString(),
+        'deleted_at' => now()->addDays(10)->toDateString(),
+    ]);
+    $url = route('user.update', $intern);
+
+    $this->actingAs($intern)->put($url, ['membership_end_date' => null])->assertRedirect();
+    expect($intern->fresh()->deleted_at?->toDateString())->toBe(now()->addDays(10)->toDateString());
+
+    $this->actingAs($admin)->put($url, ['membership_end_date' => now()->addDay()->toDateString()])
+        ->assertSessionHasErrors('membership_end_date');
+    $this->put($url, ['membership_end_date' => now()->addDays(20)->toDateString()])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    expect($intern->fresh()->deleted_at?->toDateString())->toBe(now()->addDays(20)->toDateString());
+
+    $this->put($url, ['membership_end_date' => null])->assertRedirect()->assertSessionHasNoErrors();
+    expect($intern->fresh()->deleted_at)->toBeNull();
+});
+
 it('allows admins to update a user membership start date', function () {
     $admin = User::factory()->admin()->create();
     $user = User::factory()->create([
