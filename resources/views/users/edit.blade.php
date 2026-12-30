@@ -18,13 +18,13 @@
                     <x-input-field type="text" label="Voornaam" id="firstName" value="{{$user->firstName}}" required :disabled="!$canUpdateIdentity" />
                     <x-input-field type="text" label="Achternaam" id="lastName" value="{{$user->lastName}}" required :disabled="!$canUpdateIdentity" />
                     <x-input-field type="email" label="E-mail" id="email" value="{{$user->email}}" inputmode="email" required :disabled="!$canUpdateIdentity" />
-                    <x-input-field type="email" label="Extra e-mailadres 1" id="emailSecondary" value="{{$user->emailSecondary}}" inputmode="email" :disabled="!$canUpdateIdentity" />
-                    <x-input-field type="email" label="Extra e-mailadres 2" id="emailTertiary" value="{{$user->emailTertiary}}" inputmode="email" :disabled="!$canUpdateIdentity" />
                     <x-input-field type="phone" label="Telefoonnummer" id="phone" value="{{$user->phone}}" inputmode="numeric" />
                     <x-input-field type="date" label="Ingangsdatum lidmaatschap" id="membership_start_date" value="{{ $user->membership_start_date?->format('Y-m-d') }}" :disabled="!$canUpdateIdentity" />
                     @if ($user->isType(UserType::Stagiair))
-                        <x-input-field type="date" label="Einddatum lidmaatschap" id="membership_end_date" :value="$user->deleted_at?->toDateString()" :disabled="true" />
+                        <x-input-field type="date" label="Einddatum lidmaatschap" id="membership_end_date" :value="old('membership_end_date', $user->deleted_at?->toDateString())" :disabled="!$canUpdateIdentity" />
                     @endif
+                    <x-input-field type="email" label="Extra e-mailadres 1" id="emailSecondary" value="{{$user->emailSecondary}}" inputmode="email" :disabled="!$canUpdateIdentity" />
+                    <x-input-field type="email" label="Extra e-mailadres 2" id="emailTertiary" value="{{$user->emailTertiary}}" inputmode="email" :disabled="!$canUpdateIdentity" />
                     @isset($user->employee_number)
                         <x-input-field type="text" label="Medewerkernummer" id="employee_number" value="{{$user->employee_number}}" :disabled="!$user->canUpdatePersonalia()" />
                     @endisset

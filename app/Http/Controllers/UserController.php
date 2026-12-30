@@ -178,6 +178,11 @@ class UserController extends Controller
             if ($request->exists('membership_start_date')) {
                 $user->membership_start_date = $request->input('membership_start_date');
             }
+
+            $validated = $request->validated();
+            if ($user->isType(UserType::Stagiair) && array_key_exists('membership_end_date', $validated)) {
+                $user->deleted_at = $validated['membership_end_date'];
+            }
         }
 
         $user->save();
