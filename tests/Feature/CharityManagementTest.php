@@ -120,6 +120,22 @@ it('grants and revokes ordinary admin rights without allowing superadmin removal
     $this->assertModelMissing($new);
 });
 
+it('lets superadmins grant ordinary rights using an active member record', function () {
+    $member = CharityMember::create(['full_name' => 'Testlid', 'email' => 'member@example.test', 'personnel_number' => '0042']);
+    $archived = CharityMember::create(['full_name' => 'Oud lid', 'email' => 'archived@example.test']);
+    $archived->delete();
+    $this->admin->forceFill(['super' => now()])->save();
+    $index = route('charity.admins.index');
+    $store = route('charity.admins.store');
+
+    $this->get(route('charity.admins.index', ['zoek' => '0042']))
+        ->assertOk()->assertSeeText('Testlid')->assertDontSeeText('Oud lid');
+    $this->post($store, ['member_id' => $archived->id])->assertSessionHasErrors('member_id');
+    $this->post($store, ['member_id' => $member->id, 'super' => now()])->assertRedirect($index);
+    $this->assertDatabaseHas('charity_admins', ['employee' => 'member@example.test', 'super' => null]);
+    $this->post($store, ['member_id' => $member->id])->assertSessionHasErrors('member_id');
+});
+
 it('imports the HR Excel layout and refuses duplicate personnel numbers without adding partial rows', function () {
     $this->admin->forceFill(['super' => now()])->save();
     $book = new Spreadsheet;
