@@ -11,7 +11,7 @@ it('keeps the minimum height on the content so the background can grow with the 
     $html = Blade::render('<x-page-wrapper page="Background test">Test content</x-page-wrapper>');
 
     expect($html)
-        ->toContain("url('".asset('images/zijpalm_background.jpg')."'); bottom: -4%;")
+        ->toContain("url('".asset('images/zijpalm_background.jpg')."'); bottom: -8%;")
         ->toContain('class="relative min-h-[calc(100vh_-_4rem)] w-full p-4 lg:p-6"');
 });
 

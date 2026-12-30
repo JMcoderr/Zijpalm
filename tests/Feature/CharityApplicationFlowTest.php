@@ -18,6 +18,7 @@ it('lets a regular Lief & Leed administrator take a request from review through 
     Mail::fake();
 
     $member = CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => 'member@example.test']);
+    $requester = CharityMember::create(['full_name' => 'Voorbeeldaanvrager', 'email' => 'employee@example.test']);
     $event = CharityEvent::create(['title' => 'Voorbeeldgelegenheid']);
     $cost = $event->eventCosts()->create(['amount' => '37.50', 'start_date' => now()->subDay()]);
     $admin = CharityAdmin::create(['employee' => 'admin@example.test']);
@@ -33,7 +34,7 @@ it('lets a regular Lief & Leed administrator take a request from review through 
             ->assertSessionHas('charity_magic.email', $email);
     };
 
-    $signIn('employee@example.test');
+    $signIn($requester->email);
     $this->get(route('charity.requests.create'))->assertOk()->assertSeeText($event->title);
     $this->post(route('charity.requests.store'), [
         'charity_member_id' => $member->id,
@@ -52,7 +53,7 @@ it('lets a regular Lief & Leed administrator take a request from review through 
         'status' => CharityRequestStatus::Accepted->value,
     ])->assertRedirect(route('charity.requests.review'))->assertSessionHas('status', 'Aanvraag goedgekeurd.');
 
-    Mail::assertSent(CharityRequestReviewedMail::class, fn (CharityRequestReviewedMail $mail): bool => $mail->hasTo('employee@example.test') && $mail->approved);
+    Mail::assertSent(CharityRequestReviewedMail::class, fn (CharityRequestReviewedMail $mail): bool => $mail->hasTo($requester->email) && $mail->approved);
 
     $this->post(route('charity.requests.payment-details'), [
         'debtor_name' => 'Voorbeeldvereniging',
