@@ -3,7 +3,9 @@
 use App\ApplicationStatus;
 use App\Models\Activity;
 use App\Models\Application;
+use App\Models\Payment;
 use App\Models\User;
+use App\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -61,6 +63,7 @@ it('exports registration contacts and leaves only unanswered question cells empt
         'phone' => '0622222222',
     ]);
     $application->answers()->create(['question_id' => $question->id, 'answer' => 'Voorbeeldkind']);
+    Payment::factory()->create(['application_id' => $application->id, 'status' => PaymentStatus::paid, 'price' => '12.50']);
 
     $response = $this->actingAs($admin)
         ->get(route('admin.activities.download', ['activity' => $activity->id]))
@@ -74,6 +77,9 @@ it('exports registration contacts and leaves only unanswered question cells empt
         $sheet = $spreadsheet->getSheetByName('Aanmeldingen');
         expect($sheet->getCell('D3')->getValue())->toBe('registration@example.test')
             ->and($sheet->getCell('E3')->getValue())->toBe('0622222222')
+            ->and($sheet->getCell('G3')->getValue())->toEqual(12.50)
+            ->and($sheet->getCell('G3')->getDataType())->toBe(DataType::TYPE_NUMERIC)
+            ->and($sheet->getCell('G3')->getFormattedValue())->toBe('€ 12.50')
             ->and($sheet->getCell('H2')->getValue())->toBe('Opmerking over eten')
             ->and((string) $sheet->getCell('H3')->getValue())->toBe('')
             ->and($sheet->getCell('I2')->getValue())->toBe('Naam kind')

@@ -22,7 +22,6 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 
 class Activity extends Model
@@ -572,7 +571,7 @@ class Activity extends Model
 
                 if ($paidAmount > 0) {
                     $sheet->setCellValueExplicit($paidAmountCoordinate, $paidAmount, DataType::TYPE_NUMERIC);
-                    $sheet->getStyle($paidAmountCoordinate)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_CURRENCY_EUR_SIMPLE);
+                    $sheet->getStyle($paidAmountCoordinate)->getNumberFormat()->setFormatCode('"€" #,##0.00');
                 } else {
                     $sheet->setCellValue($paidAmountCoordinate, '');
                 }
