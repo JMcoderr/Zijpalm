@@ -70,7 +70,7 @@ class SendAnnualInvoice implements ShouldQueue
             "Beste {$user->name},\n\n" .
             "Hierbij ontvang je de jaarlijkse factuur voor {$this->year}.\n" .
             $amountText .
-            "Betaal via deze link:\n{$paymentLink}\n\n" .
+            "Je kan via onderstaande link betalen.\n{$paymentLink}\n\n" .
             "Met vriendelijke groet,\nHet Bestuur",
             function ($message) use ($user) {
                 $message->to($user->email, $user->name)
