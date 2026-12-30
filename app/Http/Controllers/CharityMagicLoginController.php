@@ -47,12 +47,19 @@ class CharityMagicLoginController extends Controller
         Request $request,
         CharityMagicLinkService $magicLink,
         CharitySessionService $charitySession,
-    ): RedirectResponse {
+    ): RedirectResponse|Response {
         $email = $request->query('email');
         $token = $request->query('token');
 
         if (! is_string($email) || ! is_string($token) || ! $charitySession->isAllowedEmail($email) || ! $magicLink->consumeToken($email, $token)) {
             abort(403, 'Deze inloglink is ongeldig of verlopen.');
+        }
+
+        // Only disclose membership eligibility after the person proves they can open the email.
+        if (! $charitySession->canSignIn($email)) {
+            return response()->view('charity.auth.no-access', [], 403)
+                ->header('Referrer-Policy', 'no-referrer')
+                ->header('Cache-Control', 'no-store');
         }
 
         // Keep this identity separate from the ordinary Zijpalm authentication guard.

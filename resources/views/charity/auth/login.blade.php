@@ -1,6 +1,6 @@
 <x-layouts.charity
     :title="$activeEmail ? __('Welkom bij Lief & Leed') : __('Inloggen bij Lief & Leed')"
-    :description="$activeEmail ? null : __('Gebruik je werk e-mailadres om een eenmalige inloglink aan te vragen.')"
+    :description="$activeEmail ? null : __('Vraag een eenmalige inloglink aan met het werkadres waarmee je bij Lief & Leed bekend bent.')"
     compact
 >
     <div class="flex flex-col gap-6">

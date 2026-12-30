@@ -15,14 +15,19 @@
         @if ($email === null)
             <main class="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-8 px-6 py-10">
                 <header class="space-y-2 text-center">
-                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 text-sm font-semibold">
+                    <span class="inline-flex items-center gap-2 text-sm font-semibold">
                         <flux:icon.heart class="size-5 text-zijpalm-700" />
                         Lief &amp; Leed
-                    </a>
+                    </span>
                     <h1 class="text-xl font-semibold">{{ $title }}</h1>
-                    <p class="text-sm text-zinc-600">{{ $description }}</p>
+                    @if ($description)
+                        <p class="text-sm text-zinc-600">{{ $description }}</p>
+                    @endif
                 </header>
                 {{ $slot }}
+                <flux:button variant="outline" icon="arrow-left" :href="route('home')" class="w-full">
+                    Terug naar de Zijpalm-homepage
+                </flux:button>
             </main>
         @else
             <div class="min-h-svh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]" x-data="{ menuOpen: false }" x-on:keydown.escape.window="if (menuOpen) { menuOpen = false; $refs.menuToggle.focus(); }">

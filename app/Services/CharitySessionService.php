@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\CharityAdmin;
+use App\Models\CharityMember;
 use App\Rules\AllowedCharityEmailDomain;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -38,5 +40,15 @@ class CharitySessionService
         return Validator::make(['email' => $email], [
             'email' => ['required', new AllowedCharityEmailDomain],
         ])->passes();
+    }
+
+    public function canSignIn(string $email): bool
+    {
+        $email = mb_strtolower(trim($email));
+
+        return CharityAdmin::query()->where('employee', $email)->exists()
+            || CharityMember::query()->availableForRequests()
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                ->exists();
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
 use App\Mail\CharityMagicLinkMail;
+use App\Models\CharityAdmin;
+use App\Models\CharityMember;
 use App\Models\User;
 use App\Services\CharityMagicLinkService;
 use App\Services\CharitySessionService;
@@ -19,7 +21,9 @@ it('shows the separate Lief & Leed login form', function () {
     $this->get(route('charity.login'))
         ->assertOk()
         ->assertSee('Inloggen bij Lief & Leed')
-        ->assertSee('Stuur een inloglink');
+        ->assertSee('Stuur een inloglink')
+        ->assertSeeText('Terug naar de Zijpalm-homepage')
+        ->assertSee('href="'.route('home').'"', false);
 });
 
 it('sends a signed link to an allowed email address', function () {
@@ -71,6 +75,7 @@ it('fails closed when no allowed email domains are configured', function () {
 });
 
 it('creates an independent session and rejects replayed or modified links', function () {
+    CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => 'Employee@Example.test']);
     Mail::fake();
     $this->post(route('charity.magic.send'), [
         'email' => 'employee@example.test',
@@ -112,6 +117,7 @@ it('creates an independent session and rejects replayed or modified links', func
 it('clears saved payer details when a new Lief & Leed login is confirmed', function () {
     $magicLink = app(CharityMagicLinkService::class);
     $email = 'another@example.test';
+    CharityAdmin::create(['employee' => $email]);
     $url = $magicLink->createSignedUrl($email, $magicLink->issueToken($email));
 
     $this->withSession([
@@ -124,6 +130,7 @@ it('clears saved payer details when a new Lief & Leed login is confirmed', funct
 });
 
 it('does not let the request limit block a valid confirmation', function () {
+    CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => 'employee@example.test']);
     Mail::fake();
 
     foreach (range(1, 4) as $attempt) {
@@ -135,6 +142,45 @@ it('does not let the request limit block a valid confirmation', function () {
     $url = Mail::sent(CharityMagicLinkMail::class)->last()->url;
     $this->get($url)->assertOk();
     $this->post($url)->assertSessionHas('charity_magic.email', 'employee@example.test');
+});
+
+it('only shows the no-access screen after the email link is confirmed', function (?int $monthsSinceDeparture) {
+    $email = 'former@example.test';
+    if ($monthsSinceDeparture !== null) {
+        $member = CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => $email]);
+        $member->forceFill(['deleted_at' => now()->subMonths($monthsSinceDeparture)])->save();
+    }
+
+    Mail::fake();
+    $this->post(route('charity.magic.send'), ['email' => $email])
+        ->assertRedirect(route('charity.login'))
+        ->assertSessionHas('status', 'Als het e-mailadres is toegestaan, hebben we een inloglink verstuurd.');
+
+    $url = Mail::sent(CharityMagicLinkMail::class)->sole()->url;
+    $this->get($url)->assertOk()->assertDontSeeText('Je hebt geen toegang tot Lief & Leed');
+
+    $this->post($url)
+        ->assertForbidden()
+        ->assertSeeText('Je hebt geen toegang tot Lief & Leed')
+        ->assertSeeText('Probeer een ander e-mailadres')
+        ->assertSeeText('Terug naar de Zijpalm-homepage')
+        ->assertSessionMissing('charity_magic');
+})->with([
+    'address not on the member list' => [null],
+    'membership ended outside the request window' => [4],
+]);
+
+it('allows a recently departed member to sign in within the existing request window', function () {
+    $email = 'former@example.test';
+    $member = CharityMember::create(['full_name' => 'Voorbeeldlid', 'email' => $email]);
+    $member->forceFill(['deleted_at' => now()->subMonths(2)])->save();
+
+    $magicLink = app(CharityMagicLinkService::class);
+    $url = $magicLink->createSignedUrl($email, $magicLink->issueToken($email));
+
+    $this->post($url)
+        ->assertRedirect(route('charity.login'))
+        ->assertSessionHas('charity_magic.email', $email);
 });
 
 it('rejects links and clears existing sessions when their domain is removed', function () {

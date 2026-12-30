@@ -27,7 +27,7 @@
         {{-- The bundled image has a blank bottom edge; scale past it without stretching the image. --}}
         <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
             <div class="absolute inset-0 bg-cover bg-top bg-no-repeat"
-                style="background-image: url('{{ $backgroundImage }}'); bottom: {{ $trimBackgroundEdge ? '-4%' : '0' }};"></div>
+                style="background-image: url('{{ $backgroundImage }}'); bottom: {{ $trimBackgroundEdge ? '-8%' : '0' }};"></div>
         </div>
         @if($background && auth()->user()?->is_admin)
             <div class="bg-linear-to-t from-zinc-300 to-zinc-100 inset-shadow-sm inset-shadow-50 hidden absolute z-10 lg:block top-0 right-0 size-10.5 rounded-bl-2xl">
